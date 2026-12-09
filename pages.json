@@ -1,0 +1,29 @@
+{
+	"pages": [
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationBarTitleText": "校园网"
+			}
+		},
+		{
+			"path": "pages/config/config",
+			"style": {
+				"navigationBarTitleText": "参数"
+			}
+		},
+		{
+			"path": "pages/debug/debug",
+			"style": {
+				"navigationBarTitleText": "接口调试"
+			}
+		}
+	],
+	"globalStyle": {
+		"navigationBarTextStyle": "black",
+		"navigationBarTitleText": "校园网",
+		"navigationBarBackgroundColor": "#FFFFFF",
+		"backgroundColor": "#F2F5F9"
+	},
+	"uniIdRouter": {}
+}
