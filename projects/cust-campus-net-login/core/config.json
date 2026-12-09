@@ -1,0 +1,18 @@
+{
+  "portal_host": "172.16.30.98",
+  "portal_port": 80,
+  "auth_port": 801,
+  "account": "",
+  "password": "",
+  "suffix": "",
+  "check_interval": 30,
+  "timeout": 8,
+  "mac": "",
+  "ip": "",
+  "login_protocol": "auto",
+  "wlan_ac_name": "CCLGXYW-D05-ME60-B",
+  "wlan_ac_ip": "",
+  "wlan_vlan_id": "",
+  "last_ac_name": "CCLGXYW-D05-ME60-B",
+  "last_ac_ip": ""
+}

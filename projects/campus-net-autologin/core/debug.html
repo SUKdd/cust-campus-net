@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园网接口调试台</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#f4f6fa; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb;
+    --green:#10b981; --red:#ef4444; --blue:#2563eb; --amber:#f59e0b; --purple:#7c3aed;
+  }
+  body { font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+         background:var(--bg); color:var(--text); padding:24px 18px 60px; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  header { display:flex; align-items:baseline; justify-content:space-between;
+           gap:12px; flex-wrap:wrap; margin-bottom:6px; }
+  h1 { font-size:19px; font-weight:600; }
+  h2 { font-size:14px; font-weight:600; margin:22px 0 10px; display:flex;
+       align-items:center; gap:8px; }
+  h2 .num { display:inline-flex; width:20px; height:20px; border-radius:50%;
+            background:var(--blue); color:#fff; font-size:12px;
+            align-items:center; justify-content:center; }
+  .sub { font-size:12.5px; color:var(--muted); line-height:1.7; margin-bottom:4px; }
+  a.back { font-size:13px; color:var(--blue); text-decoration:none; }
+  a.back:hover { text-decoration:underline; }
+
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:5px; }
+  label .req { color:var(--red); }
+  input, select, textarea {
+    width:100%; font-family:inherit; font-size:13.5px; padding:8px 10px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text);
+    transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.12);
+  }
+  input.mono, textarea.mono { font-family:"Cascadia Mono",Consolas,monospace; font-size:12.5px; }
+  .hint { font-size:11.5px; color:var(--muted); margin-top:4px; }
+
+  .btns { display:flex; gap:9px; flex-wrap:wrap; margin-top:14px; }
+  button {
+    font-family:inherit; font-size:13.5px; font-weight:500; padding:9px 16px;
+    border-radius:8px; border:1px solid var(--line); background:#fff;
+    color:var(--text); cursor:pointer; transition:all .15s;
+  }
+  button:hover:not(:disabled) { background:#f9fafb; border-color:#d1d5db; transform:translateY(-1px); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button.primary:hover:not(:disabled) { background:#1d4ed8; }
+  button.warn { color:#b45309; border-color:#fde68a; }
+  button.warn:hover:not(:disabled) { background:#fffbeb; }
+  button.sm { padding:6px 12px; font-size:12.5px; }
+
+  .eps { display:flex; flex-direction:column; gap:9px; }
+  .ep { display:flex; align-items:center; gap:12px; padding:11px 14px;
+        border:1px solid var(--line); border-radius:10px; background:#fff; }
+  .ep .info { flex:1; min-width:0; }
+  .ep .name { font-size:13.5px; font-weight:600; margin-bottom:3px; }
+  .ep .path { font-family:"Cascadia Mono",Consolas,monospace; font-size:11.5px;
+              color:var(--muted); word-break:break-all; }
+  .ep .tag { display:inline-block; font-size:10.5px; padding:1px 7px; border-radius:999px;
+             margin-left:6px; vertical-align:1px; font-weight:500; }
+  .tag.post { background:#ecfdf5; color:#047857; }
+  .tag.get  { background:#eff6ff; color:#1d4ed8; }
+  .tag.danger { background:#fef2f2; color:#b91c1c; }
+  .tag.st-ok { background:#d1fae5; color:#065f46; }
+  .tag.st-partial { background:#fef3c7; color:#92400e; }
+  .tag.st-broken { background:#fee2e2; color:#991b1b; }
+  .ep.dim { opacity:.62; }
+  .ep .res { color:#b45309 !important; margin-top:3px; }
+
+  #resp { margin-top:10px; }
+  .rhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+           font-size:13px; margin-bottom:9px; }
+  .pill { padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.ok { background:#ecfdf5; color:#047857; }
+  .pill.bad { background:#fef2f2; color:#b91c1c; }
+  .pill.info { background:#eff6ff; color:#1d4ed8; }
+  .verdict { border-radius:10px; padding:11px 14px; font-size:13px; line-height:1.7;
+             margin-bottom:10px; white-space:pre-wrap; }
+  .verdict.good { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; }
+  .verdict.bad  { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; }
+  .verdict.warn { background:#fffbeb; border:1px solid #fde68a; color:#92400e; }
+  pre { background:#1e293b; color:#cbd5e1; border-radius:10px; padding:13px 15px;
+        overflow:auto; max-height:320px; font-family:"Cascadia Mono",Consolas,monospace;
+        font-size:12px; line-height:1.7; white-space:pre-wrap; word-break:break-all; }
+  .url { font-family:"Cascadia Mono",Consolas,monospace; font-size:11.5px;
+         color:var(--muted); word-break:break-all; margin-bottom:9px; }
+  .empty { color:var(--muted); font-size:13px; padding:18px; text-align:center; }
+
+  /* ---------- 字段解释表 ---------- */
+  .fwrap { border:1px solid var(--line); border-radius:10px; overflow:hidden;
+           margin-bottom:12px; background:#fff; }
+  .fsect { font-size:12px; font-weight:600; color:var(--muted); letter-spacing:.3px;
+           padding:9px 13px; background:#f8fafc; border-bottom:1px solid var(--line); }
+  .fgroup { border-top:1px solid #f1f5f9; }
+  .fgt { font-size:12.5px; font-weight:600; padding:8px 13px; background:#f8fafc;
+         color:#334155; border-bottom:1px solid #f1f5f9; }
+  .frow { display:grid; grid-template-columns:minmax(150px,240px) 1fr;
+          gap:10px; padding:7px 13px; border-bottom:1px solid #f8fafc;
+          align-items:start; }
+  .frow:last-child { border-bottom:0; }
+  .frow:hover { background:#fcfdff; }
+  .fk { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .fcn { font-size:13px; color:var(--text); }
+  .fname { font-family:"Cascadia Mono",Consolas,monospace; font-size:11px;
+           color:#94a3b8; word-break:break-all; }
+  .fv { font-size:13px; word-break:break-all; min-width:0; }
+  .jnum { font-family:"Cascadia Mono",Consolas,monospace; color:#1d4ed8; font-weight:600; }
+  .jstr { font-family:"Cascadia Mono",Consolas,monospace; color:#0f766e; }
+  .jnull { color:#94a3b8; font-style:italic; }
+  .jbool { color:#7c3aed; font-weight:600; }
+  .jempty { color:#cbd5e1; font-style:italic; }
+  .vnote { font-size:11.5px; color:#b45309; font-weight:500; }
+  .fnote { grid-column:1 / -1; font-size:11.5px; color:var(--muted);
+           line-height:1.65; margin-top:2px; padding-left:2px;
+           border-left:2px solid #e2e8f0; padding-left:8px; }
+  .fempty { font-size:12.5px; color:var(--muted); padding:12px 13px; }
+  .pmark { font-size:13px; padding:10px 13px; background:#f0fdf9;
+           border-bottom:1px solid var(--line); }
+  .pmark code { font-family:"Cascadia Mono",Consolas,monospace; font-size:12px; }
+
+  details.fold { margin-top:10px; }
+  details.fold > summary { font-size:12.5px; color:var(--muted); cursor:pointer;
+                           padding:6px 0; user-select:none; }
+  details.fold > summary:hover { color:var(--blue); }
+  details.fold[open] > summary { margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>校园网接口调试台</h1>
+    <div style="display:flex;gap:14px;align-items:baseline;flex-wrap:wrap">
+      <a class="back" href="#fdict">字段速查 ↓</a>
+      <a class="back" href="/">← 回到状态面板</a>
+    </div>
+  </header>
+  <p class="sub">
+    所有参数已按抓到的真实协议预填好。<b>留空的参数不会被发送</b>——可以用这点来试出哪些参数是必须的。<br>
+    改完点接口右边的「发送」即可，下面会显示原始返回和解读。
+  </p>
+
+  <h2><span class="num">1</span>请求参数</h2>
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label>user_account <span class="req">账号</span></label>
+        <input id="user_account" class="mono" placeholder="<学号>">
+      </div>
+      <div>
+        <label>user_password <span class="req">密码</span></label>
+        <input id="user_password" class="mono" placeholder="留空则不发送">
+      </div>
+      <div>
+        <label>wlan_user_ip <span class="req">本机IP（点分）</span></label>
+        <input id="ip_dotted" class="mono" placeholder="10.50.75.112">
+        <div class="hint">实际发送：<span id="ip_int">-</span>（十进制，协议要求）</div>
+      </div>
+      <div>
+        <label>wlan_user_mac <span class="req">本机MAC</span></label>
+        <input id="wlan_user_mac" class="mono" placeholder="无分隔符大写">
+      </div>
+      <div>
+        <label>callback</label>
+        <input id="callback" class="mono" value="dr1003">
+      </div>
+      <div>
+        <label>login_method</label>
+        <input id="login_method" class="mono" value="1">
+      </div>
+      <div>
+        <label>jsVersion</label>
+        <input id="jsVersion" class="mono" value="4.1">
+      </div>
+      <div>
+        <label>terminal_type</label>
+        <input id="terminal_type" class="mono" value="1">
+      </div>
+      <div>
+        <label>lang</label>
+        <input id="lang" class="mono" value="zh-cn">
+      </div>
+      <div>
+        <label>v <span style="color:var(--muted)">随机数</span></label>
+        <input id="v" class="mono">
+      </div>
+      <div>
+        <label>wlan_ac_ip</label>
+        <input id="wlan_ac_ip" class="mono" placeholder="留空则不发送">
+      </div>
+      <div>
+        <label>wlan_ac_name</label>
+        <input id="wlan_ac_name" class="mono" placeholder="留空则不发送">
+      </div>
+      <div>
+        <label>wlan_user_ipv6</label>
+        <input id="wlan_user_ipv6" class="mono" placeholder="留空则不发送">
+      </div>
+      <div>
+        <label>suffix <span style="color:var(--muted)">运营商后缀</span></label>
+        <input id="suffix" class="mono" placeholder="留空则不发送">
+      </div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="btnReload">从配置重载</button>
+      <button id="btnAuto">自动填本机IP/MAC</button>
+      <button id="btnFull">填满全部参数</button>
+      <button class="warn" id="btnMin">只留最小参数</button>
+    </div>
+    <div style="margin-top:14px">
+      <label>发送时绑定的网卡（源IP，可留空走默认路由）</label>
+      <select id="src"></select>
+      <div class="hint">机器同时接手机共享和网线时，选对网卡很关键。</div>
+    </div>
+  </div>
+
+  <h2><span class="num">2</span>在线会话
+    <button class="sm" id="btnSess2" style="margin-left:auto">刷新会话</button>
+  </h2>
+  <p class="sub" style="margin-bottom:8px">
+    查的是<b>这个账号</b>当前所有在线设备。登录报 Radius 错误时，先来这里看是不是本机/别的设备已经占着。<br>
+    <b style="color:#b45309">注意：本校 AC 实测不支持自助注销，「踢下线」按钮点了会提示
+    Portal协议注销失败，这是 AC 的限制，不是脚本的问题。</b>
+  </p>
+  <div id="sessBanner" class="verdict good" style="display:none;margin-bottom:10px"></div>
+  <div class="eps" id="sessList"><div class="empty">查询中…</div></div>
+
+  <h2><span class="num">3</span>接口列表</h2>
+  <div class="eps" id="eps"></div>
+
+  <h2><span class="num">4</span>自定义请求</h2>
+  <div class="card">
+    <div class="grid" style="grid-template-columns:2fr 1fr">
+      <div>
+        <label>路径</label>
+        <input id="customPath" class="mono" value="/drcom/login">
+      </div>
+      <div>
+        <label>端口</label>
+        <input id="customPort" class="mono" value="80">
+      </div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="btnCustom">用上面的参数发送</button>
+    </div>
+  </div>
+
+  <h2><span class="num">5</span>响应
+    <span class="sub" style="margin-left:auto;font-size:12px">
+      返回的每个字段都会给出中文解释，值也会标注含义
+    </span>
+  </h2>
+  <div id="resp"><div class="card empty">还没发请求。点上面任意一个「发送」试试。</div></div>
+
+  <h2><span class="num">6</span>字段速查
+    <span class="sub" style="margin-left:auto;font-size:12px">
+      共 <span id="dictCount">0</span> 个字段，不用发请求就能查
+    </span>
+  </h2>
+  <div class="card" style="padding:12px 14px">
+    <input id="fsearch" class="mono" placeholder="搜字段名 / 中文名 / 说明 / 可选值…（如 is_bind_mac、无感知、流量、端口）">
+    <div class="btns" style="margin-top:9px">
+      <button class="sm" data-g="0">全部</button>
+      <button class="sm" data-g="1">会话字段</button>
+      <button class="sm" data-g="2">配置字段</button>
+      <button class="sm" data-g="3">页面变量</button>
+      <button class="sm" data-g="4">协议参数</button>
+    </div>
+  </div>
+  <div id="fdict" class="fwrap" style="margin-top:10px"></div>
+</div>
+
+<script src="/fields.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const EPS = [
+  { name:'登录（经典 Dr.COM）', tag:'post', path:'/drcom/login', port:80, mode:'drcomLogin', method:'post',
+    status:'ok', result:'POST 表单(DDDD/upass/0MKKey) 返回 Dr.COMWebLoginID_3.htm = 成功；IP 已在线则 msga=\'clientip online\'',
+    desc:'★ 真正的登录接口（前端 a41.js 用的就是它）。字段名是 DDDD(账号)+upass(密码)，0MKKey=123456。已实测可用。' },
+  { name:'在线会话查询', tag:'get', path:'/eportal/portal/online_list', port:801, mode:'online',
+    status:'ok', result:'完全可用，返回账号所有在线会话',
+    desc:'★ 查账号当前所有在线会话。参数集是从服务器前端 JS 里扒出来的权威版本，只读。' },
+  { name:'注销（经典 Dr.COM）', tag:'post', path:'/drcom/logout', port:80, mode:'drcomLogout', method:'post',
+    status:'broken', result:'接口在，但返回 dr1003({"result":0,...,"msga":"Logout Error(no webmode)"}) —— 这台 AC 关了网页自助注销',
+    desc:'真注销接口。AC 直接拒绝(no webmode)，所以本校脚本无法自助下线。想下线只能手动断网或去自助服务页。' },
+  { name:'传统注销路径', tag:'get', path:'/eportal/?c=ACSetting&a=Logout&ver=1.0', port:801, mode:'legacy',
+    status:'broken', result:'✗ 返回真实的 "Logout failed."（Dr.COMWebLoginID_2.htm），同样不生效',
+    desc:'首页配置里写的旧注销路径。接口是活的，但结果和现代注销一样失败。' },
+  { name:'无感知认证', tag:'get', path:'/eportal/portal/perceive', port:801, mode:'perceive',
+    status:'partial', result:'wlan_user_ip 传【点分】返回"调用无感知接口成功！"(result:10)；传整数则报 Radius 异常',
+    desc:'checkMac 用。注意这个接口的 wlan_user_ip 要传点分形式，跟登录接口相反。' },
+  { name:'页面配置', tag:'get', path:'/eportal/portal/page/loadConfig', port:801, mode:'page',
+    status:'ok', result:'完全可用，返回 3.7KB 完整配置（含 account_suffix、login_method、中文列名映射等）',
+    desc:'获取页面参数。wlan_user_ip 需 base64 编码。program_index 传错也能用。' },
+  { name:'状态检测（首页）', tag:'get', path:'/', port:80, mode:'none',
+    status:'ok', result:'已登录返回注销页（含 uid/v4ip/lip），未登录返回登录页',
+    desc:'只读，最直观。看 v4ip 是不是你本机 IP，就知道在线的是不是你这台。' },
+  { name:'登录页', tag:'get', path:'/a70.htm', port:80, mode:'none',
+    status:'ok', result:'返回登录页，里面藏着全套哆点协议参数',
+    desc:'Dr.COMWebLoginID_0.htm，未登录时的登录页。' },
+  { name:'内核状态', tag:'get', path:'/eportal/chkstatus', port:801, mode:'none',
+    status:'broken', result:'✗ 返回 PHP 框架错误页（"系统发生错误"），本套系统上不可用',
+    desc:'前端 JS 里是 me.path + chkstatus，但服务端没实现，别浪费时间。' },
+  { name:'按 IP 查状态', tag:'get', path:'/eportal/portal/visitor/checkUserStateByIP', port:801, mode:'visitor',
+    status:'broken', result:'✗ 无论传什么参数都返回"访问后台接口失败"，后台未开放',
+    desc:'访客/无感知场景用的接口，本环境不可用。' },
+  { name:'传统登录路径（幌子）', tag:'get', path:'/eportal/?c=ACSetting&a=Login', port:801, mode:'legacyLogin',
+    status:'broken', result:'✗ 只返回 Vue 单页应用外壳，无论参数怎么传都不认证',
+    desc:'首页配置里写的是这条，但它已废弃。真登录接口是 /drcom/login（POST 表单，字段 DDDD/upass）。' },
+  { name:'企业微信二维码', tag:'get', path:'/eportal/portal/wechat_work/create', port:801, mode:'wechat',
+    status:'ok', result:'可用，返回真实企业微信 OAuth 二维码 URL（appid=ww711cd52f29150d6d）',
+    desc:'企业微信扫码登录用，跟账号密码登录无关。' },
+];
+let CFG = {};
+let SESSIONS = [];
+
+function ip2int(ip) {
+  const p = String(ip || '').trim().split('.');
+  if (p.length !== 4) return 0;
+  return ((+p[0]<<24)>>>0) + (+p[1]<<16) + (+p[2]<<8) + (+p[3]);
+}
+function b64(s) { try { return btoa(unescape(encodeURIComponent(s))); } catch (e) { return ''; } }
+
+function form() {
+  const p = {};
+  ['user_account','user_password','wlan_user_mac','callback','login_method',
+   'jsVersion','terminal_type','lang','v','wlan_ac_ip','wlan_ac_name',
+   'wlan_user_ipv6','suffix'].forEach(k => {
+    const v = ($(k)?.value || '').trim();
+    if (v !== '') p[k] = v;
+  });
+  const dotted = ($('ip_dotted').value || '').trim();
+  const n = ip2int(dotted);
+  if (n) p.wlan_user_ip = String(n);
+  return { p, dotted, n };
+}
+
+// 每个接口按自己的真实参数集组装，而不是套用统一表单
+function buildParams(ep) {
+  const { p, dotted, n } = form();
+  const acc = (p.user_account || CFG.account || '') + (p.suffix || '');
+  const pwd = p.user_password != null ? p.user_password : (CFG.password || '');
+  const mac = (p.wlan_user_mac || '').toUpperCase();
+  const js  = p.jsVersion || '4.1';
+
+  if (ep.mode === 'online') {
+    const o = { user_account: acc, user_password: pwd, wlan_user_mac: mac,
+                jsVersion: '4.X' };
+    if (n) { o.wlan_user_ip = String(n); o.curr_user_ip = String(n); }
+    return o;
+  }
+  if (ep.mode === 'perceive') {
+    // ★ 注意：这个接口的 wlan_user_ip 要传【点分】形式，跟登录接口相反
+    const o = { login_method: p.login_method || '1', wlan_vlan_id: '0' };
+    o.wlan_user_ip = dotted;                       // 点分！
+    o.wlan_user_ipv6 = p.wlan_user_ipv6 || '';
+    o.wlan_user_mac = mac;
+    o.wlan_ac_ip = p.wlan_ac_ip || '';
+    o.wlan_ac_name = p.wlan_ac_name || '';
+    return o;
+  }
+  if (ep.mode === 'page') {
+    return { program_index: 'pc_1', wlan_vlan_id: '0',
+             wlan_user_ip: dotted ? b64(dotted) : '',
+             wlan_user_ipv6: b64(p.wlan_user_ipv6 || ''),
+             wlan_user_ssid: '', wlan_user_areaid: '',
+             wlan_ac_ip: b64(p.wlan_ac_ip || ''), wlan_ap_mac: '', gw_id: '' };
+  }
+  if (ep.mode === 'visitor') {
+    return { program_name: 'pc', page_index: '1', login_method: p.login_method || '1',
+             wlan_user_ip: dotted, wlan_user_mac: mac,
+             wlan_ac_ip: p.wlan_ac_ip || '', wlan_ac_name: p.wlan_ac_name || '' };
+  }
+  if (ep.mode === 'legacy') {
+    return { c: 'ACSetting', a: 'Logout', ver: '1.0', url: 'drappall',
+             DDDDD: acc, upass: pwd, wlanuserip: n ? String(n) : '', mac: mac };
+  }
+  if (ep.mode === 'legacyLogin') {
+    return { c: 'ACSetting', a: 'Login', url: 'drappall',
+             DDDDD: acc, upass: pwd, wlanuserip: n ? String(n) : '',
+             mac: mac, vlan: '0', isPage: '1' };
+  }
+  if (ep.mode === 'drcomLogin' || ep.mode === 'drcomLogout') {
+    // ★ 经典 Dr.COM 表单登录/注销。字段名是 DDDD(账号) + upass(密码)，不是 user_account
+    const o = {
+      '0MKKey': '123456', DDDDD: acc, upass: pwd,
+      R1: '0', R2: '', R3: '0', R6: '0', para: '00', v6ip: ''
+    };
+    if (ep.mode === 'drcomLogout') {
+      o.terminal_type = '1'; o.lang = 'zh-cn'; o.callback = 'dr1003';
+    }
+    return o;
+  }
+  if (ep.mode === 'wechat') return { login_method: p.login_method || '1', mac_type: '1' };
+  if (ep.mode === 'none') return {};
+  return p;   // login / logout
+}
+
+function updateIpInt() {
+  const d = ($('ip_dotted').value || '').trim();
+  const n = d ? ip2int(d) : 0;
+  $('ip_int').textContent = n ? n : '（未填）';
+}
+function randV() { return String(Math.floor(Math.random() * 10000 + 500)); }
+
+async function loadCfg() {
+  const r = await fetch('/api/adapters');
+  CFG = await r.json();
+  $('user_account').value = CFG.account || '';
+  $('user_password').value = CFG.password || '';
+  $('suffix').value = CFG.suffix || '';
+  $('v').value = randV();
+  const sel = $('src');
+  sel.innerHTML = '<option value="">（默认路由）</option>' +
+    (CFG.adapters || []).map(a =>
+      `<option value="${a.ip}">${a.ip}  ${(a.label||a.desc||'').slice(0,42)}</option>`).join('');
+  const eth = (CFG.adapters || []).find(a => {
+    const d = ((a.desc||'') + ' ' + (a.label||'')).toLowerCase();
+    return !/vmware|hyper-v|virtual|rndis|sharing|wi-fi direct/.test(d);
+  });
+  const pick = eth || (CFG.adapters || [])[0];
+  if (pick) { $('ip_dotted').value = pick.ip; $('wlan_user_mac').value = pick.mac || ''; }
+  updateIpInt();
+}
+
+const STATUS = {
+  ok:      { cls:'st-ok',      txt:'可用' },
+  partial: { cls:'st-partial', txt:'需特殊参数' },
+  broken:  { cls:'st-broken',  txt:'不可用' },
+};
+
+function renderEps() {
+  $('eps').innerHTML = EPS.map((e, i) => {
+    const st = STATUS[e.status] || STATUS.ok;
+    return `
+    <div class="ep${e.status === 'broken' ? ' dim' : ''}">
+      <div class="info">
+        <div class="name">${e.name}
+          <span class="tag ${e.tag}">${e.tag === 'post' ? '会改变状态' : '只读'}</span>
+          <span class="tag ${st.cls}">${st.txt}</span>
+        </div>
+        <div class="path">${e.path}  ·  端口 ${e.port}</div>
+        <div class="path" style="color:#9ca3af">${e.desc}</div>
+        ${e.result ? `<div class="path res">实测：${e.result}</div>` : ''}
+      </div>
+      <button class="sm ${e.tag==='post'?'primary':''}" data-i="${i}">发送</button>
+    </div>`;
+  }).join('');
+  $('eps').querySelectorAll('button[data-i]').forEach(b => {
+    const ep = EPS[+b.dataset.i];
+    b.onclick = () => send(ep.path, ep.port, b, ep);
+  });
+}
+
+function interpret(res) {
+  if (!res.ok) return { cls:'bad', txt:'请求没发出去：' + (res.error || '未知错误') +
+    '\n\n检查一下网卡选择是否正确、认证服务器是否可达。' };
+  const b = res.body || '';
+  if (res.status !== 200) return { cls:'warn', txt:'HTTP ' + res.status + '，响应不是预期的 200。' };
+
+  let m = b.match(/(?:jsonpReturn|dr\d+)\(([\s\S]*)\)/);
+  if (m) {
+    try {
+      const j = JSON.parse(m[1]);
+      if (j.list) {
+        const mine = (j.list || []).filter(x => String(x.is_owner_ip) === '1');
+        const rows = j.list.map((x, i) => {
+          const mins = Math.floor((Number(x.time_long) || 0) / 60);
+          const bytes = (Number(x.uplink_bytes) || 0) + (Number(x.downlink_bytes) || 0);
+          return '  ' + (i + 1) + '. IP ' + x.online_ip + '  MAC ' + x.online_mac + '\n' +
+                 '     上线 ' + x.online_time + '  时长 ' + mins + ' 分钟  流量 ' + bytes + ' 字节\n' +
+                 '     本机? ' + (String(x.is_owner_ip) === '1' ? '是' : '否');
+        }).join('\n');
+        return { cls:'good',
+          txt: '✅ 查到 ' + j.list.length + ' 个在线会话' +
+               (mine.length ? '，其中 ' + mine.length + ' 个正在承载本机流量。' : '，但没有一个属于本机。') +
+               '\n\n' + rows };
+      }
+      if (j.result === 1 || j.ret_code === 0 || j.code === 1) {
+        return { cls:'good', txt:'✅ 成功！\n' + JSON.stringify(j) };
+      }
+      if (j.result === 10) {
+        return { cls:'good', txt:'✅ 接口调用成功（result:10）。\n' + (j.msg || '') };
+      }
+      const msg = j.msg || '';
+      const map = [
+        [/Radius/, '⚠ 重复认证被拒。原因通常是本机或这个账号已经有一个在线会话了，' +
+                   'AC 不允许同一账号重复认证。\n' +
+                   '先看上面的「在线会话」：\n' +
+                   '  · 如果有标着「就是本机」的 → 你已经在线、能上网，这个报错不用管\n' +
+                   '  · 如果全是「别的设备」 → 需要把它们踢下线，再登录'],
+        [/AC认证失败/, 'IP 格式不对（必须十进制整数）或没带 MAC。'],
+        [/认证账号/, '账号字段名不对。/drcom/login 这类经典接口要 DDDD（不是 user_account）；/eportal/portal/login 才要 user_account。'],
+        [/认证密码/, '密码为空，user_password 没传。'],
+        [/数据为空/, '这个 IP/MAC 当前没有在线会话 —— 说明本机还没登上校园网。'],
+        [/访问后台接口失败/, '该接口在本套系统上不可用（后台未开放），不用再试。'],
+        [/Portal协议注销失败/, '这台 AC 不支持自助注销。已实测 19 种参数组合（整数/点分 IP、' +
+                             'POST/GET、带 online_session/nas_ip/ac_logout、传统路径）全部失败。\n' +
+                             '所以「注销下线」「踢下线」在本校用不了 —— 不是脚本的问题。'],
+        [/生成二维码成功/, '企业微信扫码接口可用，返回的是 OAuth 授权 URL。'],
+      ];
+      for (const [re, t] of map) if (re.test(msg)) return { cls:'bad', txt:t + '\n\n原始返回：' + msg };
+      return { cls:'bad', txt:'失败：' + (msg || JSON.stringify(j)) };
+    } catch (e) { /* 继续往下 */ }
+  }
+
+  // Dr.COM 经典登录/注销返回的是 HTML 页面（不是 JSONP）
+  if (/Dr\.COMWebLoginID_3/.test(b)) {
+    return { cls:'good', txt:'✅ 登录成功！返回的是 Dr.COMWebLoginID_3.htm（成功页）。' };
+  }
+  const msgaM = b.match(/msga\s*=\s*'([^']*)'/);
+  if (msgaM) {
+    const t = msgaM[1].trim();
+    if (/online/i.test(t))
+      return { cls:'good', txt:'✅ 本机 IP 已在线（msga: ' + t + '）。\n' +
+        'AC 在 IP 已在线时直接放行、不再校验密码，你现在就能上网，不需要再登录。' };
+    const mp = {
+      'Logout Error(no webmode)': '这台 AC 不支持网页自助注销（no webmode）。这是学校后台设置，不是脚本问题。想下线只能手动断网或去自助服务页。',
+      '无法获取用户认证账号！': '账号字段名不对。/drcom/login 要的是 DDDD（不是 user_account）。',
+      '无法获取用户认证密码！': '密码为空。',
+    };
+    return { cls:'bad', txt:'失败：' + (mp[t] || t) + '\n\n原始返回：' + t };
+  }
+
+  if (/Dr\.COMWebLoginID_1/.test(b)) return { cls:'good', txt:'已登录状态（注销页，含 uid）。' };
+  if (/Dr\.COMWebLoginID_0/.test(b)) return { cls:'warn', txt:'未登录状态（登录页）。' };
+  if (/uid\s*=\s*'[^']+'/.test(b)) {
+    const u = b.match(/uid\s*=\s*'([^']*)'/)[1];
+    const lip = (b.match(/lip\s*=\s*'([^']*)'/) || [])[1];
+    return { cls:'good', txt:'页面里读到在线账号：' + u +
+      (lip ? '\nlip（会话登录IP）= ' + lip : '') +
+      '\n\n如果 lip 不是你本机的 IP，说明这个会话在别的设备上。' };
+  }
+  if (/<title>系统发生错误<\/title>/.test(b)) {
+    return { cls:'bad', txt:'✗ 返回的是 PHP 框架错误页（"系统发生错误"）。\n' +
+      '这个接口在本套系统上没实现，别再用它了。' };
+  }
+  if (/Logout failed/.test(b)) {
+    return { cls:'warn', txt:'接口是活的（返回真实的 "Logout failed."），' +
+      '只是当前没有可注销的会话。' };
+  }
+  if (/<title>EPortal<\/title>/.test(b)) {
+    return { cls:'warn', txt:'返回的是 EPortal 的单页应用外壳（Vue 页面），不是认证接口。\n' +
+      '这个路径在当前版本上已经废弃，认证请用 /drcom/login（POST 表单）。' };
+  }
+  return { cls:'info', txt:'收到响应，但不是 JSONP 也不是 portal 页面，看下面的原始内容。' };
+}
+
+async function send(path, port, btn, ep) {
+  const all = document.querySelectorAll('button');
+  all.forEach(b => b.disabled = true);
+  const old = btn ? btn.textContent : '';
+  if (btn) btn.textContent = '发送中…';
+  const params = buildParams(ep || { mode:'form' });
+  const method = (ep && ep.method) ? ep.method.toUpperCase() : 'GET';
+  const src = $('src').value;
+  $('resp').innerHTML = '<div class="card empty">请求中…</div>';
+  let res;
+  try {
+    const r = await fetch('/api/call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, port, params, src, method })
+    });
+    res = await r.json();
+  } catch (e) {
+    res = { ok:false, error:String(e), body:'', status:0, url:'' };
+  }
+  all.forEach(b => b.disabled = false);
+  if (btn) btn.textContent = old;
+  render(res, params);
+  if (ep && ep.mode === 'online') loadSessions();
+}
+
+function esc3(s) {
+  return String(s == null ? '' : s)
+    .replace(/[<>&"']/g, c => ({ '<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+/* 把一个值渲染成 "值 (中文含义)"，并标出类型 */
+function renderVal(key, val) {
+  if (val === null) return '<span class="jnull">null</span>';
+  if (typeof val === 'boolean') return '<span class="jbool">' + val + '</span>';
+  if (typeof val === 'object') return '';
+  let s = String(val);
+  let shown = s === '' ? '<span class="jempty">（空）</span>' : esc3(s);
+  const vn = valueNote(key, val);
+  if (vn) {
+    shown += ' <span class="vnote">= ' + esc3(vn) + '</span>';
+  } else if (s === '') {
+    // 值是空的，但字段本身有可选值 -> 提示它应该填什么
+    const d = FIELD_DOC[key];
+    if (d && d.v) {
+      const opts = Object.keys(d.v).map(k => k + '=' + d.v[k]).join(' / ');
+      shown += ' <span class="vnote">可选：' + esc3(opts) + '</span>';
+    }
+  }
+  const cls = (typeof val === 'number' || /^-?\d+$/.test(s)) ? 'jnum' : 'jstr';
+  return '<span class="' + cls + '">' + shown + '</span>';
+}
+
+/* 一行字段：中文名 + 字段名 + 值 + 补充说明 */
+function renderRow(key, val, indent) {
+  const cn = describe(key);
+  const note = fieldNote(key);
+  return `
+    <div class="frow" style="padding-left:${indent}px">
+      <div class="fk">
+        <span class="fcn">${cn ? esc3(cn) : '（未知字段）'}</span>
+        <code class="fname">${esc3(key)}</code>
+      </div>
+      <div class="fv">${renderVal(key, val)}</div>
+      ${note ? `<div class="fnote">${esc3(note)}</div>` : ''}
+    </div>`;
+}
+
+/* *_lang 是"字段名 -> 中文名"的映射表，键的中文名就是它的值，要特殊渲染 */
+function renderLangMap(map) {
+  const rows = Object.keys(map).map(k => `
+    <div class="frow">
+      <div class="fk"><code class="fname">${esc3(k)}</code></div>
+      <div class="fv"><span class="jstr">${esc3(map[k])}</span></div>
+    </div>`).join('');
+  return rows;
+}
+
+/* 原始值数组（字符串/数字）直接内联展示，别展开成一堆"第 N 项" */
+function isPrimitiveArray(a) {
+  return a.length > 0 && a.every(x => x === null || typeof x !== 'object');
+}
+
+function renderInlineArray(arr) {
+  if (!arr.length) return '<span class="jempty">（空数组）</span>';
+  return '<span class="jstr">' +
+    arr.map(x => esc3(x === '' ? '(空)' : x)).join(', ') +
+    '</span> <span class="vnote">共 ' + arr.length + ' 项</span>';
+}
+
+/* 递归渲染：对象 -> 字段表；数组 -> 编号分块 */
+function renderTree(obj, keyPath, indent) {
+  keyPath = keyPath || [];
+  indent = indent || 0;
+  if (obj === null || typeof obj !== 'object') {
+    return renderRow(keyPath[keyPath.length - 1] || '', obj, indent);
+  }
+  if (Array.isArray(obj)) {
+    if (!obj.length) return '<div class="fempty">空数组</div>';
+    if (isPrimitiveArray(obj)) return renderInlineArray(obj);
+    return obj.map((it, i) => `
+      <div class="fgroup">
+        <div class="fgt">第 ${i + 1} 项</div>
+        ${renderTree(it, keyPath.concat('[]'), indent + 12)}
+      </div>`).join('');
+  }
+  return Object.keys(obj).map(k => {
+    const v = obj[k];
+    if (v !== null && typeof v === 'object' && !Array.isArray(v) && /_lang$/.test(k)) {
+      // 字段名映射表
+      return `
+        <div class="fgroup">
+          <div class="fgt">${esc3(describe(k) || k)} <code class="fname">${esc3(k)}</code>
+            <span class="vnote">服务器自己声明的"字段名 → 中文名"对照</span></div>
+          ${renderLangMap(v)}
+        </div>`;
+    }
+    if (v !== null && typeof v === 'object') {
+      const cn = describe(k);
+      const extra = Array.isArray(v) && isPrimitiveArray(v)
+        ? renderInlineArray(v) : '';
+      return `
+        <div class="fgroup">
+          <div class="fgt">${cn ? esc3(cn) : esc3(k)} <code class="fname">${esc3(k)}</code>
+            ${extra}</div>
+          ${Array.isArray(v) && isPrimitiveArray(v) ? '' : renderTree(v, keyPath.concat(k), indent + 12)}
+        </div>`;
+    }
+    return renderRow(k, v, indent);
+  }).join('');
+}
+
+/* ---------- 字段速查（不用发请求就能查） ---------- */
+function dictEntry(key) {
+  const d = FIELD_DOC[key];
+  if (!d) return '';
+  let opts = '';
+  if (d.v) {
+    opts = '<div class="fnote" style="border-left-color:#fde68a">可选值：' +
+      Object.keys(d.v).map(k => esc3(k) + ' = ' + esc3(d.v[k])).join('　·　') + '</div>';
+  }
+  return `
+    <div class="frow">
+      <div class="fk">
+        <span class="fcn">${esc3(d.n)}</span>
+        <code class="fname">${esc3(key)}</code>
+      </div>
+      <div class="fv">${d.note ? esc3(d.note) : '<span class="jempty">—</span>'}</div>
+      ${opts}
+    </div>`;
+}
+
+let dictGroup = 0;   // 0 = 全部，1..4 = FIELD_GROUPS 的第 N 组
+
+function renderDict() {
+  const el = $('fsearch');
+  const q = (el && el.value ? el.value : '').trim().toLowerCase();
+  const match = k => {
+    if (!q) return true;
+    const d = FIELD_DOC[k] || {};
+    const hay = [k, d.n || '', d.note || '']
+      .concat(Object.values(d.v || {})).join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  };
+
+  let html = '';
+  let shown = 0;
+  const used = new Set();
+
+  FIELD_GROUPS.forEach((g, gi) => {
+    if (dictGroup && dictGroup !== gi + 1) return;
+    const ks = g.k.filter(k => FIELD_DOC[k] && match(k));
+    if (!ks.length) return;
+    ks.forEach(k => used.add(k));
+    shown += ks.length;
+    html += `<div class="fgroup"><div class="fgt">${esc3(g.t)}
+      <span class="vnote">${ks.length} 个字段</span></div>
+      ${ks.map(dictEntry).join('')}</div>`;
+  });
+
+  // FIELD_DOC 里有、但没归入任何分组的
+  const rest = Object.keys(FIELD_DOC).filter(k => !used.has(k) && match(k));
+  if (rest.length) {
+    shown += rest.length;
+    html += `<div class="fgroup"><div class="fgt">其它
+      <span class="vnote">${rest.length} 个字段</span></div>
+      ${rest.map(dictEntry).join('')}</div>`;
+  }
+
+  $('dictCount').textContent = q
+    ? shown + ' / ' + Object.keys(FIELD_DOC).length
+    : Object.keys(FIELD_DOC).length;
+  $('fdict').innerHTML = html || '<div class="fempty">没有匹配的字段</div>';
+}
+
+/* 解析 HTML 页面里的 JS 变量（首页 / 登录页 / 注销页） */
+function renderPageVars(body) {
+  const mark = Object.keys(PAGE_MARK).find(m => body.indexOf(m) >= 0);
+  let html = '';
+  if (mark) {
+    html += `<div class="pmark">页面标识：<code>${esc3(mark)}</code>
+      <span class="vnote">= ${esc3(PAGE_MARK[mark].n)}</span></div>`;
+  }
+  // 抓 xxx='yyy' 或 xxx=数字 形式的赋值
+  const seen = new Set();
+  const vals = {};
+  const rows = [];
+  const re = /(?:^|[;\s])([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:'([^']*)'|([^;'"\s]+))/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const key = m[1];
+    const val = m[2] !== undefined ? m[2] : m[3];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (describe(key)) {
+      vals[key] = val;
+      rows.push(renderRow(key, val, 0));
+    }
+  }
+  if (rows.length) {
+    html += `<div class="fsect">页面里读到的状态变量</div>` + rows.join('');
+  } else if (!mark) {
+    html += '<div class="fempty">没识别出 Dr.COM 页面标识，可能不是认证页面</div>';
+  }
+
+  // 直接给出结论：在线的是不是你这台？
+  const uid = vals.uid, v4ip = vals.v4ip;
+  const ipEl = (typeof document !== 'undefined' && $('ip_dotted')) || null;
+  const myip = ipEl ? (ipEl.value || '').trim() : '';
+  if (uid && v4ip) {
+    let verdict, cls;
+    if (!myip) {
+      verdict = '页面显示账号 ' + uid + ' 在线，会话 IP 是 ' + v4ip +
+                '。上面「请求参数」里没填本机 IP，没法比对。';
+      cls = 'warn';
+    } else if (v4ip === myip) {
+      verdict = '✅ 账号 ' + uid + ' 在线，会话 IP ' + v4ip +
+                ' 和你本机 IP 一致 —— 在线的是你这台机器，已经能上网，不需要再登录。';
+      cls = 'good';
+    } else {
+      verdict = '⚠ 账号 ' + uid + ' 在线，但会话 IP 是 ' + v4ip +
+                '，你本机是 ' + myip + ' —— 这个会话在别的设备上。';
+      cls = 'warn';
+    }
+    html = `<div class="verdict ${cls}" style="margin:10px 13px">${esc3(verdict)}</div>` + html;
+  }
+  return html;
+}
+
+function render(res, params) {
+  const v = interpret(res);
+  const body = res.body || '';
+
+  // 1) 能解析成 JSONP 的 -> 出字段表
+  let structured = '';
+  const jm = body.match(/(?:jsonpReturn|dr\d+)\(([\s\S]*)\)/);
+  if (jm) {
+    try {
+      const j = JSON.parse(jm[1]);
+      structured = `<div class="fsect">返回字段逐项解释</div>` + renderTree(j, [], 0);
+    } catch (e) { /* 落到下面 */ }
+  }
+  // 2) HTML 页面 -> 出页面变量表
+  if (!structured && /<html|<!DOCTYPE/i.test(body)) {
+    structured = renderPageVars(body);
+  }
+
+  $('resp').innerHTML = `
+    <div class="card">
+      <div class="rhead">
+        <span class="pill ${res.ok ? 'ok' : 'bad'}">${res.ok ? 'HTTP ' + res.status : '请求失败'}</span>
+        <span class="pill info">${res.elapsed != null ? res.elapsed + ' 秒' : '-'}</span>
+        <span class="pill info">${res.bytes != null ? res.bytes + ' 字节' : '-'}</span>
+      </div>
+      <div class="url">${esc3(res.url || '')}</div>
+      <div class="verdict ${v.cls}">${esc3(v.txt)}</div>
+      ${structured ? `<div class="fwrap">${structured}</div>` : ''}
+      <details class="fold">
+        <summary>实际发送的参数（${Object.keys(params || {}).length} 个）</summary>
+        <pre style="max-height:200px">${esc3(JSON.stringify(params, null, 2))}</pre>
+      </details>
+      <details class="fold">
+        <summary>原始响应（未解析）</summary>
+        <pre>${esc3(body || res.error || '(空)')}</pre>
+      </details>
+    </div>`;
+}
+
+async function loadSessions() {
+  const box = $('sessList');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/sessions');
+    const d = await r.json();
+    SESSIONS = d.sessions || [];
+    const banner = $('sessBanner');
+    if (!d.ok) {
+      box.innerHTML = '<div class="empty">' + esc2(d.msg || '查询失败') + '</div>';
+      banner.style.display = 'none';
+      return;
+    }
+    if (d.mine > 0) {
+      banner.style.display = 'block';
+      banner.className = 'verdict good';
+      banner.textContent =
+        '✅ 本机已在线。上面列表里标着「就是本机」的那条就是你这台机器，' +
+        '现在能正常上网。\n' +
+        '这种情况下再点「登录」会报「从Radius获取错误代码出现异常！」，' +
+        '那是重复认证被 AC 拒了，属于正常现象，不用管。';
+    } else if (SESSIONS.length) {
+      banner.style.display = 'block';
+      banner.className = 'verdict warn';
+      banner.textContent =
+        '⚠ 本机不在线，但账号被其他 ' + d.others + ' 台设备占着。\n' +
+        'AC 不允许同一账号重复认证，所以本机登录会被拒。' +
+        '需要的话把「别的设备」那几条踢下线，再登录。';
+    } else {
+      banner.style.display = 'none';
+    }
+
+    if (!SESSIONS.length) {
+      box.innerHTML = '<div class="empty">该账号当前没有在线会话</div>';
+      return;
+    }
+    box.innerHTML = SESSIONS.map(s => `
+      <div class="ep" style="${s.is_self ? 'border-color:#a7f3d0;background:#f0fdf9' : ''}">
+        <div class="info">
+          <div class="name" style="font-family:Consolas,monospace">${esc2(s.ip)}
+            <span class="tag ${s.is_self ? 'st-ok' : 'get'}">${s.is_self ? '就是本机' : '别的设备'}</span>
+          </div>
+          <div class="path">MAC ${esc2(s.mac)}  ·  ${esc2(s.since)} 上线  ·  已在线 ${esc2(s.uptime)}  ·  流量 ${esc2(s.flow)}</div>
+        </div>
+        <button class="sm ${s.is_self ? '' : 'warn'}" data-kick="${esc2(s.ip)}|${esc2(s.mac)}">踢下线</button>
+      </div>`).join('');
+    box.querySelectorAll('button[data-kick]').forEach(b => {
+      b.onclick = async () => {
+        const [ip, mac] = b.dataset.kick.split('|');
+        if (!confirm('确定把 ' + ip + ' (' + mac + ') 踢下线吗？\n\n' +
+                     '注意：如果这台设备正承载你当前的上网流量（比如就是本机），踢掉它你会立刻断网。')) return;
+        b.disabled = true; b.textContent = '处理中…';
+        try {
+          const r = await fetch('/api/kick', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip, mac })
+          });
+          const d = await r.json();
+          alert((d.ok ? '✅ ' : '❌ ') + d.msg);
+        } catch (e) { alert('请求失败：' + e); }
+        b.disabled = false; b.textContent = '踢下线';
+        loadSessions();
+      };
+    });
+  } catch (e) {
+    box.innerHTML = '<div class="empty">查询失败：' + esc2(String(e)) + '</div>';
+  }
+}
+
+const esc2 = s => String(s == null ? '' : s)
+  .replace(/[<>&"']/g, c => ({ '<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;' }[c]));
+
+$('btnReload').onclick = loadCfg;
+$('btnAuto').onclick = () => {
+  const sel = $('src');
+  const ip = sel.value || (CFG.adapters && CFG.adapters[0] && CFG.adapters[0].ip) || '';
+  const a = (CFG.adapters || []).find(x => x.ip === ip);
+  if (a) { $('ip_dotted').value = a.ip; $('wlan_user_mac').value = a.mac || ''; updateIpInt(); }
+};
+$('btnFull').onclick = () => {
+  $('callback').value = 'dr1003'; $('login_method').value = '1';
+  $('jsVersion').value = '4.1'; $('terminal_type').value = '1';
+  $('lang').value = 'zh-cn'; $('v').value = randV();
+};
+$('btnMin').onclick = () => {
+  ['callback','login_method','jsVersion','terminal_type','lang','v',
+   'wlan_ac_ip','wlan_ac_name','wlan_user_ipv6','suffix'].forEach(k => $(k).value = '');
+};
+$('btnCustom').onclick = () => {
+  const path = $('customPath').value.trim();
+  const port = +$('customPort').value || 80;
+  // 经典 Dr.COM 接口是 POST 表单；其余接口（/eportal/*）走 GET
+  const method = /drcom\/(login|logout)/.test(path) ? 'post' : 'get';
+  const mode = /drcom\/login/.test(path) ? 'drcomLogin'
+             : /drcom\/logout/.test(path) ? 'drcomLogout' : 'form';
+  send(path, port, $('btnCustom'), { mode, method });
+};
+$('ip_dotted').addEventListener('input', updateIpInt);
+$('btnSess2').onclick = loadSessions;
+
+$('fsearch').addEventListener('input', renderDict);
+document.querySelectorAll('button[data-g]').forEach(b => {
+  b.onclick = () => {
+    dictGroup = +b.dataset.g;
+    document.querySelectorAll('button[data-g]').forEach(x =>
+      x.classList.toggle('primary', x === b));
+    renderDict();
+  };
+});
+
+renderEps();
+loadCfg();
+loadSessions();
+renderDict();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "reg_key": "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}\\0000",
+  "reg_name": "0000",
+  "conn": "以太网",
+  "desc": "Realtek PCIe 2.5GbE Family Controller",
+  "guid": "{2704BC48-4485-4892-85A4-747F76137605}",
+  "had_network_address": false,
+  "old_network_address": "",
+  "hardware_mac": "00E2699D1853",
+  "current_mac": "00E269D7542D",
+  "history": [
+    "00E2699D1853",
+    "00E269D7542D"
+  ],
+  "first_changed_at": "2026-09-13 11:10:20",
+  "last_changed_at": "2026-09-13 11:10:26"
+}

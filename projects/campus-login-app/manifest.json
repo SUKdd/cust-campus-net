@@ -1,0 +1,80 @@
+{
+    "name" : "长春理工大学校园网登录",
+    "appid" : "__UNI__030960C",
+    "description" : "长春理工大学校园网(Dr.COM EPortal)自动登录 v2.1",
+    "versionName" : "2.1.0",
+    "versionCode" : "210",
+    "transformPx" : false,
+    /* 5+App特有相关 */
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        /* 模块配置 */
+        "modules" : {},
+        /* 应用发布信息 */
+        "distribute" : {
+            /* android打包配置 */
+            "android" : {
+                /* 校园网认证是 http，Android 9+ 必须显式放行明文流量（该字段云打包生效） */
+                "usesCleartextTraffic" : true,
+                "minSdkVersion" : 21,
+                "targetSdkVersion" : 30,
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CHANGE_WIFI_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>"
+                ]
+            },
+            /* 应用图标：由 static/长春理工大学-logo.svg 渲染，白底圆徽 */
+            "icons" : {
+                "android" : {
+                    "mdpi" : "static/icons/icon-48.png",
+                    "hdpi" : "static/icons/icon-72.png",
+                    "xhdpi" : "static/icons/icon-96.png",
+                    "xxhdpi" : "static/icons/icon-144.png",
+                    "xxxhdpi" : "static/icons/icon-192.png"
+                }
+            },
+            /* ios打包配置 */
+            "ios" : {
+                "dSYMs" : false
+            },
+            /* SDK配置 */
+            "sdkConfigs" : {}
+        }
+    },
+    /* 快应用特有相关 */
+    "quickapp" : {},
+    /* 小程序特有相关 */
+    "mp-weixin" : {
+        "appid" : "",
+        "setting" : {
+            "urlCheck" : false
+        },
+        "usingComponents" : true
+    },
+    "mp-alipay" : {
+        "usingComponents" : true
+    },
+    "mp-baidu" : {
+        "usingComponents" : true
+    },
+    "mp-toutiao" : {
+        "usingComponents" : true
+    },
+    "vueVersion" : "3",
+    /* 关闭 uni 统计上报 */
+    "uniStatistics" : {
+        "enable" : false
+    }
+}

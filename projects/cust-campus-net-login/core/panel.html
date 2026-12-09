@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园网状态</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f3f5fa;
+    --card: #ffffff;
+    --text: #14181f;
+    --muted: #6b7280;
+    --faint: #9aa3b2;
+    --line: #e6e9f0;
+    --green: #0f9d70;
+    --green-bg: #eafaf3;
+    --red: #e0402f;
+    --red-bg: #fdeeec;
+    --blue: #2f6bd8;
+    --blue-bg: #edf3fe;
+    --amber: #d98613;
+    --amber-bg: #fef6e8;
+    --violet: #7c5cf0;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(20,24,31,.05), 0 6px 18px rgba(20,24,31,.05);
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); padding: 26px 18px 60px;
+    min-height: 100vh; line-height: 1.5; -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; }
+  .mono { font-family: "Cascadia Mono", Consolas, "SFMono-Regular", monospace; }
+
+  /* ---------- 顶栏 ---------- */
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; flex: none;
+    background: linear-gradient(140deg, #4f8ff0, #2f6bd8 60%, #1f4fb0);
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(47,107,216,.28);
+  }
+  .logo svg { width: 21px; height: 21px; }
+  h1 { font-size: 17px; font-weight: 650; letter-spacing: .2px; }
+  h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .head-right { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  .live {
+    display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px;
+    color: var(--green); background: var(--green-bg); border: 1px solid #c6f0e0;
+    padding: 6px 12px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  }
+  .live.stale { color: var(--amber); background: var(--amber-bg); border-color: #f5e0b8; }
+  .live.dead { color: var(--red); background: var(--red-bg); border-color: #f7cfc9; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .live:not(.stale):not(.dead) .dot { animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(15,157,112,.45); }
+    70% { box-shadow: 0 0 0 7px rgba(15,157,112,0); }
+  }
+
+  button {
+    font: inherit; font-size: 13.5px; font-weight: 500;
+    padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; color: var(--text); cursor: pointer; transition: all .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #fafbfe; border-color: #ccd3e0; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #2559bd; border-color: #2559bd; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover:not(:disabled) { background: #eef1f7; border-color: transparent; color: var(--text); }
+  button.tiny { padding: 5px 11px; font-size: 12.5px; border-radius: 8px; }
+  button.danger { color: var(--red); border-color: #f2ccc7; }
+  button.danger:hover:not(:disabled) { background: var(--red-bg); }
+
+  /* ---------- 提示横幅 ---------- */
+  .bar { border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px;
+         line-height: 1.7; display: none; white-space: pre-wrap; }
+  .bar.show { display: block; }
+  .bar.warn { background: var(--amber-bg); border: 1px solid #f5e0b8; color: #8a5a0b; }
+  .bar.demo { background: #eef2ff; border: 1px solid #d5ddfb; color: #3a49b8; }
+  .bar.err  { background: var(--red-bg); border: 1px solid #f7cfc9; color: #a82d1e; }
+  .bar b { font-weight: 650; }
+
+  /* ---------- 主状态 ---------- */
+  .hero {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: var(--shadow); padding: 22px 24px; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    position: relative; overflow: hidden;
+  }
+  .hero::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--faint); }
+  .hero.ok::before { background: var(--green); }
+  .hero.bad::before { background: var(--red); }
+  .hero.warnstate::before { background: var(--amber); }
+  .hero .icon { width: 54px; height: 54px; border-radius: 15px; flex: none;
+                display: flex; align-items: center; justify-content: center; background: #f1f4fa; }
+  .hero .icon svg { width: 28px; height: 28px; }
+  .hero.ok .icon { background: var(--green-bg); }
+  .hero.bad .icon { background: var(--red-bg); }
+  .hero.warnstate .icon { background: var(--amber-bg); }
+  .hero .txt { flex: 1 1 300px; min-width: 0; }
+  .hero .txt .t { font-size: 25px; font-weight: 700; letter-spacing: .3px; }
+  .hero.ok .txt .t { color: var(--green); }
+  .hero.bad .txt .t { color: var(--red); }
+  .hero.warnstate .txt .t { color: var(--amber); }
+  .hero .txt .s { font-size: 13.5px; color: var(--muted); margin-top: 5px; line-height: 1.65; }
+  .hero .acts { display: flex; gap: 9px; flex-wrap: wrap; }
+
+  /* ---------- 卡片 ---------- */
+  .grid { display: grid; gap: 13px; grid-template-columns: repeat(12, 1fr); }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow); min-width: 0;
+  }
+  .card .k { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .card .v { font-size: 26px; font-weight: 700; margin-top: 8px; letter-spacing: .2px;
+             font-variant-numeric: tabular-nums; word-break: break-all; }
+  .card .v.sm { font-size: 17px; }
+  .card .v.mono { font-size: 17px; }
+  .card .sub { font-size: 11.8px; color: var(--faint); margin-top: 6px; line-height: 1.55; }
+  .c-speed { grid-column: span 7; }
+  .c-span4 { grid-column: span 4; }
+  .c-span3 { grid-column: span 3; }
+  @media (max-width: 780px) {
+    .c-speed, .c-span4, .c-span3 { grid-column: span 12; }
+  }
+
+  .speedrow { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-top: 6px; }
+  .speedrow .big { font-size: 31px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+  .speedrow .big small { font-size: 14px; font-weight: 600; color: var(--faint); margin-left: 2px; }
+  .sp { display: flex; flex-direction: column; gap: 2px; }
+  .sp .lbl { font-size: 11.5px; color: var(--muted); }
+  .sp .num { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .sp .num.d { color: var(--blue); }
+  .sp .num.u { color: var(--violet); }
+  canvas#spark { display: block; width: 100%; height: 74px; margin-top: 12px; }
+  .sparklegend { display: flex; gap: 16px; font-size: 11.5px; color: var(--muted); margin-top: 6px; flex-wrap: wrap; }
+  .sparklegend i { width: 9px; height: 3px; border-radius: 2px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+  /* ---------- 在线设备 ---------- */
+  h2 { font-size: 14.5px; font-weight: 650; letter-spacing: .2px; }
+  .sechead { display: flex; align-items: baseline; gap: 10px; margin: 26px 2px 11px; flex-wrap: wrap; }
+  .sechead .d { font-size: 12.5px; color: var(--muted); }
+  .sechead .right { margin-left: auto; display: flex; gap: 8px; }
+
+  .dev {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 17px; margin-bottom: 10px; display: flex; align-items: center;
+    gap: 15px; flex-wrap: wrap; box-shadow: var(--shadow);
+  }
+  .dev.self { border-color: #b8ecd9; background: linear-gradient(180deg, #f5fdfa, #fbfefd); }
+  .dev .dic { width: 40px; height: 40px; border-radius: 11px; flex: none; background: #f1f4fa;
+              display: flex; align-items: center; justify-content: center; }
+  .dev.self .dic { background: var(--green-bg); }
+  .dev .dic svg { width: 21px; height: 21px; }
+  .dev .main { flex: 1 1 320px; min-width: 0; }
+  .dev .r1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; }
+  .dev .r1 .ip { font-size: 15px; font-weight: 700; }
+  .dev .r2 { font-size: 12.5px; color: var(--muted); line-height: 1.8; }
+  .dev .r2 code { color: #4b5563; font-size: 12px; }
+  .tag { font-size: 11px; padding: 2.5px 9px; border-radius: 999px; font-weight: 650; }
+  .tag.self { background: var(--green-bg); color: #0b7a56; }
+  .tag.other { background: var(--blue-bg); color: #23539f; }
+  .tag.info { background: #f2f4f9; color: #5b6474; font-weight: 500; }
+
+  .empty { background: var(--card); border: 1px dashed #d8dee9; border-radius: var(--radius);
+           padding: 22px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ---------- 说明书 ---------- */
+  .glossary { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+              box-shadow: var(--shadow); overflow: hidden; }
+  .glossary .g { display: flex; gap: 14px; padding: 13px 18px; border-top: 1px solid #f1f3f8; font-size: 13px; }
+  .glossary .g:first-child { border-top: 0; }
+  .glossary .g .n { flex: 0 0 120px; font-weight: 650; }
+  .glossary .g .d { flex: 1; color: #4b5563; line-height: 1.7; }
+  .glossary .g .d em { font-style: normal; color: var(--muted); }
+  @media (max-width: 620px) { .glossary .g { flex-direction: column; gap: 4px; } .glossary .g .n { flex: none; } }
+
+  /* ---------- 技术细节 ---------- */
+  details.tech { margin-top: 26px; }
+  details.tech > summary {
+    cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--muted);
+    padding: 11px 16px; background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; list-style: none; display: flex; align-items: center; gap: 9px;
+  }
+  details.tech > summary::-webkit-details-marker { display: none; }
+  details.tech > summary::before { content: "\25B8"; color: var(--faint); font-size: 12px; }
+  details.tech[open] > summary::before { content: "\25BE"; }
+  details.tech[open] > summary { border-radius: 12px 12px 0 0; }
+  .techbody { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px;
+              background: #fff; padding: 16px 18px 20px; }
+  .techbody h3 { font-size: 13px; font-weight: 650; margin: 18px 0 8px; color: #374151; }
+  .techbody h3:first-child { margin-top: 0; }
+  .techbody p.note { font-size: 12.3px; color: var(--muted); line-height: 1.75; margin-bottom: 10px; }
+  .techbody p.note code, .techbody a code { background: #f4f6fa; padding: 1px 5px; border-radius: 4px; font-size: 11.8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f1f3f8; vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 11.8px; background: #fafbfd; }
+  td.k { font-family: "Cascadia Mono", Consolas, monospace; color: #2f6bd8; white-space: nowrap; }
+  td.zh { font-weight: 600; }
+  td.val { font-family: "Cascadia Mono", Consolas, monospace; word-break: break-all; }
+  td.val.blank { color: var(--faint); }
+  td.meaning { color: var(--muted); }
+  .tz { font-size: 11.8px; color: #b45309; line-height: 1.6; }
+
+  .logbox { background: #10151f; border-radius: 11px; padding: 13px 15px; max-height: 230px;
+            overflow-y: auto; font-family: "Cascadia Mono", Consolas, monospace;
+            font-size: 12px; line-height: 1.8; color: #a9b6c9; }
+  .logbox div { white-space: pre-wrap; word-break: break-all; }
+  .logbox .ok { color: #74d8ac; }
+  .logbox .err { color: #f4a49a; }
+
+  footer { margin-top: 26px; font-size: 11.8px; color: var(--faint); line-height: 1.9; text-align: center; }
+  footer a { color: var(--blue); text-decoration: none; }
+
+  /* ---------- 气泡 / toast ---------- */
+  #tip { position: fixed; z-index: 60; max-width: 330px; background: #1b2130; color: #f3f5fa;
+         padding: 9px 13px; border-radius: 9px; font-size: 12.3px; line-height: 1.65;
+         box-shadow: 0 10px 26px rgba(15,20,30,.28); display: none; pointer-events: none; }
+  [data-tip] { cursor: help; }
+  .q { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
+       border-radius: 50%; background: #eef1f7; color: var(--muted); font-size: 10.5px;
+       font-weight: 700; cursor: help; flex: none; }
+  #toast { position: fixed; left: 50%; bottom: 32px; transform: translate(-50%, 16px);
+           background: #1b2130; color: #fff; padding: 11px 21px; border-radius: 11px;
+           font-size: 13.5px; opacity: 0; pointer-events: none; transition: all .26s;
+           box-shadow: 0 10px 26px rgba(15,20,30,.28); max-width: 90vw; line-height: 1.6;
+           white-space: pre-wrap; text-align: center; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.ok { background: #0b7a56; }
+  #toast.err { background: #b3281a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+          <path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5.5 5.5 0 0 1 7 0"/>
+          <circle cx="12" cy="19.5" r="1.3" fill="#fff" stroke="none"/>
+        </svg>
+      </div>
+      <h1>我的校园网<small>Dr.COM EPortal · 每 3 秒同步</small></h1>
+    </div>
+    <div class="head-right">
+      <span class="live" id="live"><span class="dot"></span><span id="liveText">连接中</span></span>
+      <button class="tiny ghost" id="btnDocs">关于</button>
+    </div>
+  </header>
+
+  <div class="bar demo" id="demoBar"></div>
+  <div class="bar warn" id="warnBar"></div>
+  <div class="bar err" id="errBar"></div>
+
+  <!-- 主状态 -->
+  <div class="hero" id="hero">
+    <div class="icon" id="heroIcon"></div>
+    <div class="txt">
+      <div class="t" id="heroTitle">读取中…</div>
+      <div class="s" id="heroSub">首轮采集尚未完成。</div>
+    </div>
+    <div class="acts">
+      <button class="primary" id="btnLogin">登录</button>
+      <button id="btnRefresh">刷新</button>
+      <button class="ghost" id="btnLogout" title="本 AC 不支持网页自助注销，预计失败">注销</button>
+    </div>
+  </div>
+
+  <!-- 数字卡片 -->
+  <div class="grid">
+    <div class="card c-speed">
+      <div class="k">实时网速
+        <span class="q" data-tip="本机网卡收发速率，每 3 秒采样一次；曲线为最近 5 分钟。与校网侧统计的流量不同源。">?</span>
+      </div>
+      <div class="speedrow">
+        <div class="big" id="spdTotal">--</div>
+        <div class="sp"><span class="lbl">↓ 下行</span><span class="num d" id="spdDown">--</span></div>
+        <div class="sp"><span class="lbl">↑ 上行</span><span class="num u" id="spdUp">--</span></div>
+      </div>
+      <canvas id="spark"></canvas>
+      <div class="sparklegend">
+        <span><i style="background:#2f6bd8"></i>下行</span>
+        <span><i style="background:#7c5cf0"></i>上行</span>
+        <span id="sparkHint" style="margin-left:auto"></span>
+      </div>
+    </div>
+
+    <div class="card c-span4">
+      <div class="k">在线时长
+        <span class="q" data-tip="本机会话 time_long，每秒递增；重连后重新起算。">?</span>
+      </div>
+      <div class="v" id="durV">--</div>
+      <div class="sub" id="durSub">会话建立后起算</div>
+    </div>
+
+    <div class="card c-span4">
+      <div class="k">本次流量
+        <span class="q" data-tip="认证服务器统计值，更新间隔为分钟级；实时速率见「实时网速」。">?</span>
+      </div>
+      <div class="v" id="flowV">--</div>
+      <div class="sub" id="flowSub">校网侧统计 · 更新滞后</div>
+    </div>
+
+    <div class="card c-span4">
+      <div class="k">接入节点
+        <span class="q" data-tip="NID，AC 记录的接入点名称（校区 / 楼栋 / 交换机）。">?</span>
+      </div>
+      <div class="v sm" id="nodeV">--</div>
+      <div class="sub" id="nodeSub">AC 记录</div>
+    </div>
+
+    <div class="card c-span3">
+      <div class="k">账号</div>
+      <div class="v mono" id="acctV">--</div>
+      <div class="sub">登录用账号</div>
+    </div>
+
+    <div class="card c-span3">
+      <div class="k">本机地址</div>
+      <div class="v mono" id="ipV">--</div>
+      <div class="sub" id="macV">--</div>
+    </div>
+
+    <div class="card c-span3">
+      <div class="k">接入网卡
+        <span class="q" data-tip="自动从全部网卡中筛出的、可到达认证服务器的一张。">?</span>
+      </div>
+      <div class="v sm" id="adapterV">--</div>
+      <div class="sub">自动选择</div>
+    </div>
+
+    <div class="card c-span3">
+      <div class="k">认证服务器
+        <span class="q" data-tip="认证服务器地址，可达是登录的前提。">?</span>
+      </div>
+      <div class="v mono" id="srvV">--</div>
+      <div class="sub" id="srvSub">--</div>
+    </div>
+  </div>
+
+  <!-- 在线设备 -->
+  <div class="sechead">
+    <h2>账号在线设备</h2>
+    <span class="d" id="sessInfo">读取中…</span>
+    <span class="right"><button class="tiny" id="btnSess">刷新</button></span>
+  </div>
+  <div id="sessions"><div class="empty">读取中…</div></div>
+
+  <!-- 说明书 -->
+  <div class="sechead">
+    <h2>指标说明</h2>
+    <span class="d">字段含义与数据来源</span>
+  </div>
+  <div class="glossary" id="glossary"></div>
+
+  <!-- 技术细节 -->
+  <details class="tech" id="tech">
+    <summary>技术细节</summary>
+    <div class="techbody">
+      <h3>认证状态</h3>
+      <p class="note" id="techState">--</p>
+      <h3>返回字段释义</h3>
+      <p class="note">释义来自 <code>core/fields.js</code>（150 余条），可自行补充。</p>
+      <div id="fieldsTable"></div>
+      <h3>在线设备明细</h3>
+      <div id="sessTable"></div>
+      <h3>运行日志</h3>
+      <p class="note">按时间排序，最新在末尾。</p>
+      <div class="logbox" id="log"><div>读取中…</div></div>
+      <h3>面板服务</h3>
+      <p class="note" id="techMeta">--</p>
+    </div>
+  </details>
+
+  <footer>
+    本地服务 · 每 <span id="fInterval">3</span> 秒同步 · <a href="/debug">接口调试台</a> · 关闭控制台窗口即停止
+  </footer>
+</div>
+
+<div id="tip"></div>
+<div id="toast"></div>
+
+<script src="/fields.js" onerror="window.__noFields=1"></script>
+<script>
+/* ==========================================================================
+   校园网状态面板 · 前端
+   数据通道：/api/stream（SSE 推送）→ 失败退回轮询 /api/snapshot
+   连不上面板服务时切换演示模式，并在顶部明示
+   ========================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s)
+  .replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc1 = s => String(s == null ? '' : s).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('cn_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('cn_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let SNAP = null;            // 最新快照
+let CLOCK_OFF = 0;          // 服务器时间 - 本机时间（秒）
+let LAST_RX = 0;            // 最后一次收到数据的时刻（本机 ms）
+let WAY = 'wait';           // sse / poll / demo / wait
+let BUSY = false;
+let offlineStreak = 0, lastLoginTry = 0;
+let AUTO_LOGIN = LS.get('autologin', true);
+let ES = null, pollTimer = null;
+
+/* ---------------- 格式化 ---------------- */
+function fmtBytes(b) {
+  if (b === null || b === undefined) return '--';
+  b = Number(b);
+  if (!isFinite(b)) return '--';
+  if (b < 1024) return b.toFixed(0) + ' B';
+  const u = ['KB', 'MB', 'GB', 'TB'];
+  let i = -1;
+  do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1);
+  return b.toFixed(b >= 100 ? 0 : 1) + ' ' + u[i];
+}
+function splitSpeed(bps) {
+  if (bps === null || bps === undefined) return ['--', ''];
+  bps = Number(bps);
+  if (!isFinite(bps)) return ['--', ''];
+  const units = [['B/s', 1], ['KB/s', 1024], ['MB/s', 1048576], ['GB/s', 1073741824]];
+  let i = 0;
+  while (i < units.length - 1 && bps >= 1024) { bps /= 1024; i++; }
+  const digits = bps >= 100 ? 0 : (bps >= 10 ? 1 : 2);
+  return [bps.toFixed(digits), units[i][0]];
+}
+function fmtSpeed(bps) { const p = splitSpeed(bps); return p[0] === '--' ? '--' : p[0] + ' ' + p[1]; }
+function fmtDur(sec) {
+  if (sec === null || sec === undefined || !isFinite(sec) || sec < 0) return '--';
+  sec = Math.floor(sec);
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600),
+        m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  if (d) return d + ' 天 ' + h + ' 小时';
+  if (h) return h + ' 小时 ' + m + ' 分';
+  if (m) return m + ' 分 ' + s + ' 秒';
+  return s + ' 秒';
+}
+function toast(msg, kind) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (kind || '');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => { t.className = ''; }, 4200);
+}
+
+/* ---------------- 小问号气泡 ---------------- */
+const tipEl = $('tip');
+function showTip(el) {
+  const txt = el.dataset.tip;
+  if (!txt) return;
+  tipEl.textContent = txt;
+  tipEl.style.display = 'block';
+  const r = el.getBoundingClientRect(), t = tipEl.getBoundingClientRect();
+  let left = r.left + r.width / 2 - t.width / 2;
+  left = Math.max(10, Math.min(window.innerWidth - t.width - 10, left));
+  let top = r.top - t.height - 9;
+  if (top < 8) top = r.bottom + 9;
+  tipEl.style.left = left + 'px';
+  tipEl.style.top = top + 'px';
+}
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('[data-tip]');
+  if (el) showTip(el); else tipEl.style.display = 'none';
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest && e.target.closest('[data-tip]')) tipEl.style.display = 'none';
+});
+window.addEventListener('scroll', () => { tipEl.style.display = 'none'; }, true);
+
+/* ---------------- 主状态 ---------------- */
+const ICON = {
+  ok: '<svg viewBox="0 0 24 24" fill="none" stroke="#0f9d70" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  bad: '<svg viewBox="0 0 24 24" fill="none" stroke="#e0402f" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.2h.01"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="#d98613" stroke-width="2.1" stroke-linecap="round"><path d="M12 3.6 2.7 19.5h18.6L12 3.6Z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>',
+  wait: '<svg viewBox="0 0 24 24" fill="none" stroke="#9aa3b2" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>'
+};
+
+function renderHero(st) {
+  st = st || {};
+  const state = st.state || 'starting';
+  let cls = 'warnstate', icon = ICON.warn, title = '读取中…', sub = '首轮采集尚未完成。';
+
+  if (state === 'online') {
+    cls = 'ok'; icon = ICON.ok;
+    title = '已在线';
+    sub = ((st.local_ip && st.local_ip !== '-') ? '本机 ' + st.local_ip + ' · ' : '') +
+          ((st.adapter && st.adapter !== '-') ? st.adapter : '网卡未识别') + '，会话已建立。';
+  } else if (state === 'offline') {
+    cls = 'bad'; icon = ICON.bad;
+    title = '未登录';
+    sub = '认证服务器可达，本机无会话。自动登录' +
+          (AUTO_LOGIN ? '已开启，等待重试。' : '已关闭，可手动认证。');
+  } else if (state === 'noadapter') {
+    cls = 'bad'; icon = ICON.bad;
+    title = '无可用网卡';
+    sub = st.error || '未发现可到达认证服务器的网卡。';
+  } else if (state === 'error') {
+    cls = 'warnstate'; icon = ICON.warn;
+    title = '认证服务器不可达';
+    sub = (st.error || '') + '\n本机不在校园网内，或链路中断；恢复后自动继续。';
+  } else if (state === 'starting') {
+    sub = '首轮采集尚未完成。';
+  }
+  $('hero').className = 'hero ' + cls;
+  $('heroIcon').innerHTML = icon;
+  $('heroTitle').textContent = title;
+  $('heroSub').textContent = sub;
+}
+
+/* ---------------- 数字卡片 ---------------- */
+let DUR_BASE = { sec: null, at: null };
+
+function renderCards(st, net, sess) {
+  st = st || {}; net = net || {}; sess = sess || {};
+  const total = (net.down_bps === null || net.down_bps === undefined) ? null
+    : (Number(net.down_bps) + Number(net.up_bps || 0));
+  const p = splitSpeed(total);
+  $('spdTotal').innerHTML = (p[0] === '--') ? '--' : (p[0] + ' <small>' + p[1] + '</small>');
+  $('spdDown').textContent = fmtSpeed(net.down_bps);
+  $('spdUp').textContent = fmtSpeed(net.up_bps);
+  drawSpark(net.history);
+
+  // 已连多久：优先用"这台电脑自己"那条会话的时长（它是活的），退回首面的 time
+  const list = sess.sessions || [];
+  let mine = null;
+  for (const s of list) if (s.is_self) { mine = s; break; }
+  if (mine && mine.seconds) {
+    DUR_BASE = { sec: mine.seconds, at: (sess.checked_ts || nowSrv()) };
+    $('durSub').textContent = '起算于 ' + (mine.since || '--');
+  } else if (st.uptime) {
+    DUR_BASE = { sec: st.uptime, at: (st.checked_ts || nowSrv()) };
+    $('durSub').textContent = '起算于 ' + (st.stime || '--');
+  } else {
+    DUR_BASE = { sec: null, at: null };
+    $('durSub').textContent = '会话建立后起算';
+  }
+  tickDuration();
+
+  // 流量：未登录不显示数值
+  const hasFlow = st.online && (st.flow_bytes || st.flow_bytes === 0);
+  $('flowV').textContent = hasFlow ? fmtBytes(st.flow_bytes) : '--';
+  $('flowSub').textContent = hasFlow ? '校网侧统计 · 更新滞后'
+                                     : '登录后开始统计';
+
+  $('nodeV').textContent = st.NID || '--';
+  $('nodeSub').textContent = st.NID ? 'AC 记录的接入点' : '登录后显示';
+
+  $('acctV').textContent = st.account || '--';
+  $('ipV').textContent = (st.local_ip && st.local_ip !== '-') ? st.local_ip : '--';
+  $('macV').textContent = (st.local_mac && st.local_mac !== '-') ? ('MAC ' + st.local_mac) : '未读到';
+  $('adapterV').textContent = (st.adapter && st.adapter !== '-') ? st.adapter : '未识别';
+  $('srvV').textContent = st.portal_host || (st.server ? String(st.server).split(':')[0] : '--');
+  $('srvSub').textContent = st.reachable ? '可达' : '不可达';
+
+  const wb = $('warnBar');
+  if (st.adapter_warn) { wb.className = 'bar warn show'; wb.innerHTML = '<b>网络路径</b>\n' + esc1(st.adapter_warn); }
+  else { wb.className = 'bar warn'; wb.innerHTML = ''; }
+
+  const eb = $('errBar');
+  if (st.state === 'error' || st.state === 'noadapter') {
+    eb.className = 'bar err show';
+    eb.innerHTML = '<b>状态采集失败</b>\n' + esc1(st.error || '') +
+      '\n仅影响本页显示，不影响已建立的连接。';
+  } else { eb.className = 'bar err'; eb.innerHTML = ''; }
+}
+
+function nowSrv() { return Date.now() / 1000 + CLOCK_OFF; }
+
+function tickDuration() {
+  if (!DUR_BASE.sec) { $('durV').textContent = '--'; return; }
+  const extra = Math.max(0, nowSrv() - DUR_BASE.at);
+  $('durV').textContent = fmtDur(DUR_BASE.sec + extra);
+}
+
+/* ---------------- 网速曲线 ---------------- */
+function drawSpark(hist) {
+  const cv = $('spark');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth || 320, H = 74;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const pts = (hist || []).filter(p => Array.isArray(p) && p.length >= 3);
+  if (pts.length < 2) {
+    g.strokeStyle = '#f1f3f8'; g.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const y = Math.round(H * i / 3) + .5;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    }
+    $('sparkHint').textContent = '采样中';
+    return;
+  }
+  const n = pts.length, pad = 5;
+  let max = 1;
+  for (const p of pts) max = Math.max(max, Math.abs(p[1]) || 0, Math.abs(p[2]) || 0);
+  const peak = max;
+  max *= 1.18;
+  const X = i => (n === 1 ? W : (i / (n - 1)) * W);
+  const Y = v => H - pad - (Math.max(0, v) / max) * (H - pad * 2);
+
+  g.strokeStyle = '#f1f3f8'; g.lineWidth = 1;
+  for (let i = 0; i <= 3; i++) {
+    const y = Math.round(H * i / 3) + .5;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  }
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, 'rgba(47,107,216,.20)');
+  grad.addColorStop(1, 'rgba(47,107,216,0)');
+  g.beginPath();
+  g.moveTo(X(0), Y(pts[0][1]));
+  for (let i = 1; i < n; i++) g.lineTo(X(i), Y(pts[i][1]));
+  g.lineTo(W, H); g.lineTo(0, H); g.closePath();
+  g.fillStyle = grad; g.fill();
+
+  const line = (idx, color, width) => {
+    g.beginPath();
+    g.moveTo(X(0), Y(pts[0][idx]));
+    for (let i = 1; i < n; i++) g.lineTo(X(i), Y(pts[i][idx]));
+    g.strokeStyle = color; g.lineWidth = width; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.stroke();
+  };
+  line(1, '#2f6bd8', 2);
+  line(2, '#7c5cf0', 1.6);
+
+  g.beginPath(); g.arc(X(n - 1), Y(pts[n - 1][1]), 2.6, 0, Math.PI * 2);
+  g.fillStyle = '#2f6bd8'; g.fill();
+
+  const mins = Math.max(1, Math.round((pts[n - 1][0] - pts[0][0]) / 60));
+  $('sparkHint').textContent = '近 ' + mins + ' 分钟 · 峰值 ' + fmtSpeed(peak);
+}
+
+/* ---------------- 在线设备 ---------------- */
+function devIcon(self) {
+  return self
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="#0f9d70" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="#2f6bd8" stroke-width="2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2.6"/><path d="M11 18.6h2"/></svg>';
+}
+
+function renderSessions(ss, st) {
+  ss = ss || {};
+  const box = $('sessions');
+  const list = ss.sessions || [];
+  const mine = ss.mine || 0, others = ss.others || 0;
+
+  if (!list.length) {
+    $('sessInfo').textContent = ss.ok ? '无在线会话' : ('查询失败：' + (ss.msg || '接口不可用'));
+    box.innerHTML = '<div class="empty">' + (ss.ok ? '该账号当前无在线会话。'
+      : '会话查询失败：' + esc(ss.msg || '')) + '</div>';
+    return;
+  }
+  if (mine) $('sessInfo').innerHTML = '<b style="color:#0b7a56">本机在线</b> · 会话 ' + list.length + ' 条';
+  else $('sessInfo').innerHTML = '<b style="color:#b3281a">本机不在线</b> · 账号被另外 ' + others + ' 条会话占用';
+
+  box.innerHTML = list.map(s => {
+    const self = s.is_self;
+    const guess = s.random_mac ? '（随机 MAC）' : '';
+    return '<div class="dev' + (self ? ' self' : '') + '">' +
+      '<div class="dic">' + devIcon(self) + '</div>' +
+      '<div class="main">' +
+        '<div class="r1"><span class="ip mono">' + esc(s.ip) + '</span>' +
+          '<span class="tag ' + (self ? 'self' : 'other') + '">' + (self ? '本机' : '其他设备') + '</span>' +
+          (s.perceive ? '<span class="tag info">无感知</span>' : '') +
+        '</div>' +
+        '<div class="r2"><code>' + esc(s.mac) + '</code>' + guess +
+          ' · ' + esc(s.since) + ' 起 · 在线 <b>' + esc(s.uptime) + '</b>' +
+          ' · AC 计流量 ' + esc(s.flow) + '</div>' +
+      '</div>' +
+      '<button class="tiny ' + (self ? '' : 'danger') + '" data-kick="' + esc(s.ip) + '|' + esc(s.mac) + '"' +
+        (self ? ' title="本机会话，注销将立即断网"' : '') + '>强制下线</button>' +
+    '</div>';
+  }).join('');
+
+  box.querySelectorAll('button[data-kick]').forEach(b => {
+    b.onclick = () => {
+      const parts = b.dataset.kick.split('|');
+      if (!confirm('注销会话 ' + parts[0] + ' ？\n\n' +
+                   '· 本机会话注销后将立即断网；\n' +
+                   '· 本 AC 不支持网页自助注销，预计返回失败；\n' +
+                   '· 需彻底下线请手动断开链路。')) return;
+      act('/api/kick', '强制下线', { ip: parts[0], mac: parts[1] });
+    };
+  });
+}
+
+/* ---------------- 说明书 ---------------- */
+const GLOSSARY = [
+  ['实时网速', '本机网卡收发字节数之差，每 3 秒采样一次，曲线为最近 5 分钟。分 <em>↓ 下行</em>（接收）与 <em>↑ 上行</em>（发送）两条。'],
+  ['在线时长', '本机会话的 time_long，每秒递增；重连后重新起算。'],
+  ['本次流量', '认证服务器统计的会话流量，更新间隔为分钟级，长时间不变属正常。实时速率见「实时网速」。'],
+  ['接入节点', 'AC 记录的接入点名称（校区 / 楼栋 / 交换机）。'],
+  ['账号', '登录用账号，配置文件为 <em>core/config.json</em>。'],
+  ['本机地址', 'IP 为当前校网内地址；MAC 为网卡物理地址（随机 MAC 通常来自手机的私有地址功能）。'],
+  ['接入网卡', '自动从全部网卡中筛出的、可到达认证服务器的一张。多网卡或手机共享场景下尤为关键。'],
+  ['账号在线设备', '同账号的全部 AC 会话。本机之外的会话占用账号时，再次认证会被拒绝（重复认证）。'],
+  ['认证服务器', '认证服务器地址。可达是登录的前提；不可达通常为链路中断或不在校网内。'],
+  ['技术细节', '认证服务器返回的原始变量及释义，排障时直接提供该区块内容。'],
+];
+
+function renderGlossary() {
+  $('glossary').innerHTML = GLOSSARY.map(g =>
+    '<div class="g"><div class="n">' + g[0] + '</div><div class="d">' + g[1] + '</div></div>').join('');
+}
+
+/* ---------------- 技术细节 ---------------- */
+function docName(k) {
+  if (typeof describe === 'function') { const n = describe(k); if (n) return n; }
+  return (FALLBACK_DOC[k] && FALLBACK_DOC[k].n) || '';
+}
+function docValues(k, v) {
+  let m = '';
+  if (typeof valueNote === 'function') m = valueNote(k, v);
+  if (!m) {
+    const d = FALLBACK_DOC[k];
+    if (d && d.v) m = d.v[String(v)] || '';
+  }
+  return m;
+}
+function docNote(k) {
+  let n = '';
+  if (typeof fieldNote === 'function') n = fieldNote(k);
+  if (!n && FALLBACK_DOC[k]) n = FALLBACK_DOC[k].note || '';
+  return n;
+}
+
+const STATE_TEXT = {
+  online: '已登录，本机在线',
+  offline: '未登录（认证服务器可达，无会话）',
+  error: '认证服务器不可达',
+  noadapter: '无可用网卡',
+  starting: '首轮采集未完成'
+};
+
+function renderTech(st, net, ss, snap) {
+  st = st || {}; net = net || {}; ss = ss || {}; snap = snap || {};
+  const key = st.state || 'starting';
+  $('techState').innerHTML =
+    '状态：<b>' + esc1(STATE_TEXT[key] || key) + '</b>' + (st.error ? ' —— ' + esc1(st.error) : '') + '<br>' +
+    '依据：<code>http://' + esc1(st.portal_host || '') + '/</code> 返回页面中的 <code>uid</code>，非空即在线。' +
+    '本次 <code>uid="' + esc1((st.vars && st.vars.uid) || '') + '"</code>。';
+
+  const vars = st.vars || {};
+  const keys = Object.keys(vars);
+  let rows;
+  if (!keys.length) {
+    rows = '<tr><td colspan="4" style="color:#9aa3b2;padding:12px">本次未读到首页变量（状态：' + esc1(key) + '）</td></tr>';
+  } else {
+    rows = keys.map(k => {
+      const v = vars[k];
+      const mean = docValues(k, v), note = docNote(k);
+      return '<tr>' +
+        '<td class="k">' + esc1(k) + '</td>' +
+        '<td class="zh">' + esc1(docName(k) || '（未收录）') + '</td>' +
+        '<td class="val' + (v === '' ? ' blank' : '') + '">' + (v === '' ? '（空）' : '"' + esc1(v) + '"') + '</td>' +
+        '<td class="meaning">' + esc1(mean) +
+          (note ? (mean ? '<br>' : '') + '<span class="tz">⚠ ' + esc1(note) + '</span>' : '') + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+  $('fieldsTable').innerHTML = '<table><thead><tr><th>字段</th><th>中文名</th>' +
+    '<th>本次取值</th><th>释义</th></tr></thead><tbody>' + rows + '</tbody></table>';
+
+  const list = ss.sessions || [];
+  if (!list.length) {
+    $('sessTable').innerHTML = '<div style="color:#9aa3b2;font-size:12.5px">无在线会话。</div>';
+  } else {
+    $('sessTable').innerHTML = '<table><thead><tr><th>来源（online_ip / online_mac）</th>' +
+      '<th>上线时间 / 已在线（time_long）</th><th>uplink_bytes / downlink_bytes</th><th>补充判断</th></tr></thead><tbody>' +
+      list.map(s => '<tr>' +
+        '<td class="val">' + esc1(s.ip) + '<br><span style="color:#9aa3b2">' + esc1(s.mac) + '</span></td>' +
+        '<td class="val">' + esc1(s.since) + '<br><span style="color:#9aa3b2">' + s.seconds + ' 秒（' + esc1(s.uptime) + '）</span></td>' +
+        '<td class="val">↑ ' + s.up + ' B<br>↓ ' + s.down + ' B</td>' +
+        '<td class="meaning">' + (s.is_self ? '<b style="color:#0b7a56">本机</b>' : '其他') +
+          '<br>is_perceive = ' + (s.perceive ? '1（无感知）' : '0') +
+          '<br>online_mac 是随机地址 = ' + (s.random_mac ? '是' : '否') + '</td>' +
+      '</tr>').join('') + '</tbody></table>' +
+      '<p class="note" style="margin-top:8px">uplink_bytes / downlink_bytes 与「本次流量」不同源：' +
+      '为 AC 记录的单条会话字节数，更新同样滞后。</p>';
+  }
+
+  const lines = snap.log || [];
+  const box = $('log');
+  if (!lines.length) box.innerHTML = '<div>无日志</div>';
+  else {
+    box.innerHTML = lines.map(l => {
+      const cls = /失败|错误|异常|警告/.test(l) ? 'err' : (/成功|已在线|无需登录/.test(l) ? 'ok' : '');
+      return '<div class="' + cls + '">' + esc1(l.trim()) + '</div>';
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  const conf = snap.conf || {}, stats = snap.stats || {};
+  $('techMeta').innerHTML =
+    '<code>http://127.0.0.1:' + esc1(conf.port || '') + '</code> · 状态 <code>' + esc1(conf.interval || '') +
+    '</code>s · 会话 <code>' + esc1(conf.sessions_interval || '') + '</code>s · 快照 <code>' + esc1(snap.version || 0) + '</code><br>' +
+    '采集 <code>' + esc1(stats.cycles || 0) + '</code> 轮 / 异常 <code>' + esc1(stats.errors || 0) +
+    '</code> 次 / 单轮 <code>' + esc1(stats.last_ms || 0) + '</code> ms<br>' +
+    '通道：' + ({ sse: 'SSE', poll: '轮询', demo: '演示数据', wait: '连接中' }[WAY] || WAY) +
+    ' · 网速源：' + (net.available ? ('网卡 #' + esc1(net.iface_index)) : '不可用') +
+    (typeof describe === 'function' ? '' : '<br><span class="tz">⚠ fields.js 未加载，使用内置精简字典。</span>');
+}
+
+/* ---------------- 快照落地 ---------------- */
+function applySnapshot(d) {
+  if (!d) return;
+  SNAP = d;
+  if (d.server_ts) CLOCK_OFF = d.server_ts - Date.now() / 1000;
+  LAST_RX = Date.now();
+  const st = d.status || {}, net = d.net || {}, ss = d.sessions || {};
+  renderHero(st);
+  renderCards(st, net, ss);
+  renderSessions(ss, st);
+  if ($('tech').open) renderTech(st, net, ss, d);
+  $('fInterval').textContent = (d.conf && d.conf.interval) || 3;
+  maybeAutoLogin(st);
+}
+
+function markLive() {
+  const el = $('live');
+  if (WAY === 'demo') { el.className = 'live stale'; $('liveText').textContent = '演示数据'; return; }
+  if (!LAST_RX) { el.className = 'live dead'; $('liveText').textContent = '未连接'; return; }
+  const s = (Date.now() - LAST_RX) / 1000;
+  el.className = s > 20 ? 'live dead' : (s > 8 ? 'live stale' : 'live');
+  $('liveText').textContent = s > 20 ? '连接中断 · 重试中' : ('实时 · ' + ageText());
+}
+function ageText() {
+  if (!LAST_RX) return '--';
+  const s = (Date.now() - LAST_RX) / 1000;
+  if (s < 1.5) return '刚刚';
+  if (s < 60) return Math.round(s) + ' 秒前';
+  return Math.round(s / 60) + ' 分钟前';
+}
+
+/* ---------------- 数据通道：SSE 优先，失败退回轮询 ---------------- */
+function startStream() {
+  if (!window.EventSource) { startPolling(); return; }
+  try { ES = new EventSource('/api/stream'); } catch (e) { startPolling(); return; }
+  ES.addEventListener('snap', ev => {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    WAY = 'sse';
+    try { applySnapshot(JSON.parse(ev.data)); } catch (e) {}
+  });
+  ES.onerror = () => {
+    if (ES) { try { ES.close(); } catch (e) {} ES = null; }
+    if (WAY !== 'demo') { $('live').className = 'live dead'; $('liveText').textContent = '连接中'; }
+    startPolling();
+  };
+}
+
+function startPolling() {
+  if (pollTimer || WAY === 'demo') return;
+  WAY = 'poll';
+  const tick = async () => {
+    try {
+      const r = await fetch('/api/snapshot', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      applySnapshot(await r.json());
+      if (WAY !== 'demo') WAY = 'poll';
+    } catch (e) { enterDemo(); }
+  };
+  tick();
+  pollTimer = setInterval(tick, 3000);
+}
+
+function enterDemo() {
+  if (WAY === 'demo') return;
+  WAY = 'demo';
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  if (ES) { try { ES.close(); } catch (e) {} ES = null; }
+  $('demoBar').className = 'bar demo show';
+  $('demoBar').innerHTML =
+    '<b>演示模式 · 以下为示例数据</b>\n' +
+    '未连接到本机面板服务：\n' +
+    '· 直接打开本文件的，改用 2-打开状态面板.bat；\n' +
+    '· 面板程序刚更新的，关闭原控制台窗口后重新双击该 bat。\n' +
+    '<b>刷新页面无效。</b>';
+  applySnapshot(DEMO);
+  $('live').className = 'live stale'; $('liveText').textContent = '演示数据';
+}
+
+/* ---------------- 自动登录 ---------------- */
+function maybeAutoLogin(st) {
+  if (!AUTO_LOGIN || BUSY) return;
+  if (!st || st.state !== 'offline') { offlineStreak = 0; return; }
+  offlineStreak++;
+  if (offlineStreak < 2) return;                 // 连续两次都确认掉线才动手，避免网络抖动误判
+  if (Date.now() - lastLoginTry < 60000) return; // 一分钟最多试一次
+  lastLoginTry = Date.now();
+  toast('掉线，自动重登录…');
+  act('/api/login', '自动登录', null, true);
+}
+
+/* ---------------- 操作 ---------------- */
+async function act(url, label, body, quiet) {
+  if (BUSY) return;
+  BUSY = true;
+  document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try {
+    const opt = body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { method: 'GET' };
+    const r = await fetch(url, opt);
+    const d = await r.json();
+    const msg = (label + '：' + (d.msg || (d.ok ? '成功' : '失败'))).trim();
+    if (quiet && d.ok) toast(msg, 'ok');
+    else if (msg.length > 70) alert(msg);
+    else toast(msg, d.ok ? 'ok' : 'err');
+  } catch (e) {
+    toast(label + '失败：面板服务未响应', 'err');
+  }
+  BUSY = false;
+  document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  setTimeout(refreshNow, 400);
+}
+
+async function refreshNow() {
+  try {
+    const r = await fetch('/api/snapshot', { cache: 'no-store' });
+    if (r.ok) applySnapshot(await r.json());
+  } catch (e) { enterDemo(); return; }
+  try {
+    const s = await fetch('/api/sessions?fresh=1', { cache: 'no-store' });
+    if (s.ok) {
+      const ss = await s.json();
+      if (SNAP) {
+        SNAP.sessions = ss;
+        renderSessions(ss, SNAP.status);
+        if ($('tech').open) renderTech(SNAP.status, SNAP.net, ss, SNAP);
+      }
+    }
+  } catch (e) {}
+}
+
+$('btnLogin').onclick = () => act('/api/login', '登录');
+$('btnLogout').onclick = () => {
+  if (confirm('注销当前会话？\n\n本 AC 不支持网页自助注销，\n预计返回失败。\n彻底下线需手动断开链路。')) act('/api/logout', '注销');
+};
+$('btnRefresh').onclick = () => { refreshNow(); };
+$('btnSess').onclick = () => {
+  fetch('/api/sessions?fresh=1', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(ss => {
+      if (SNAP) { SNAP.sessions = ss; renderSessions(ss, SNAP.status); }
+      // 数据已就地更新，无需提示
+    })
+    .catch(() => toast('会话查询失败', 'err'));
+};
+$('btnDocs').onclick = () => {
+  const willBe = AUTO_LOGIN ? '关闭' : '开启';
+  alert('本地校园网状态面板。\n\n' +
+        '· 开页即取数，SSE 推送\n' +
+        '· 掉线自动重登录\n' +
+        '· 字段释义见「指标说明」与「技术细节」\n' +
+        '· 账号密码见 core/config.json\n\n' +
+        '自动登录：' + (AUTO_LOGIN ? '已开启' : '已关闭') + '\n' +
+        '确定 = 切换为「' + willBe + '」。');
+  AUTO_LOGIN = !AUTO_LOGIN;
+  LS.set('autologin', AUTO_LOGIN);
+  toast('自动登录 ' + (AUTO_LOGIN ? '开' : '关'), 'ok');
+  if (SNAP) renderHero(SNAP.status);
+};
+$('tech').addEventListener('toggle', () => {
+  if ($('tech').open && SNAP) renderTech(SNAP.status, SNAP.net, SNAP.sessions, SNAP);
+});
+
+/* 每秒本地刷新：时长计时与连接状态 */
+setInterval(() => { tickDuration(); markLive(); }, 1000);
+
+/* ---------------- 内置精简字段字典（fields.js 未加载时使用） ---------------- */
+const FALLBACK_DOC = {
+  uid: { n: '当前在线账号' }, pwd: { n: '密码（页面不回传，通常为空）' },
+  time: { n: '本次在线秒数' }, flow: { n: '本次已用流量（字节）' },
+  fee: { n: '费用（页面占位值）' },
+  v4ip: { n: '会话的 IPv4 地址', note: 'AC 记录中建立该会话的 IP；与本机 IP 一致即本机会话' },
+  v6ip: { n: '会话的 IPv6 地址' },
+  lip: { n: '上次登录 IP', note: '非当前会话 IP，不能用于判断在线设备' },
+  stime: { n: '本次会话开始时间' }, etime: { n: '上次结算时间' },
+  NID: { n: '接入节点名称（校区/楼栋）' },
+  oltime: { n: '在线时长上限（秒）', v: { '4294967295': '无限制' } },
+  olflow: { n: '在线流量上限（字节）', v: { '4294967295': '无限制' } },
+  opip: { n: '出口 IP' }, xip: { n: '专线 IP' },
+  portalver: { n: '门户版本' }, charset: { n: '页面编码' },
+  authsuccess: { n: '登录成功标志页' }, authfail: { n: '登录失败标志页' },
+  querypath: { n: '状态查询路径' }, authhost: { n: '认证主机' },
+  result: { n: '结果码', v: { '0': '失败', '1': '成功' } },
+  msg: { n: '服务器返回的提示消息' }, total: { n: '会话总数' }, list: { n: '在线会话列表' },
+  online_ip: { n: '会话的源 IP' }, online_mac: { n: '会话的源 MAC' },
+  time_long: { n: '已在线时长（秒）' }, uplink_bytes: { n: '上行字节数' },
+  downlink_bytes: { n: '下行字节数' }, user_account: { n: '账号' },
+  nas_ip: { n: 'NAS 设备 IP' }, dhcp_host: { n: 'DHCP 主机名' }, device_alias: { n: '设备别名' },
+  is_perceive: { n: '是否无感知登录', v: { '0': '否', '1': '是' } },
+  is_bind_mac: { n: '是否已绑定 MAC', v: { '0': '否', '1': '是' } },
+  is_radius_auth: { n: '是否经 Radius 认证', v: { '0': '否（AC 本地认证）', '1': '是' } },
+  is_owner_ip: { n: '是否归属本机 IP', v: { '0': '否', '1': '是' },
+                 note: '实测不可靠：本机 IP/MAC 与会话完全一致时也可能返回 0；判断是否本机应以 IP/MAC 比对为准' }
+};
+
+/* ---------------- 演示数据（只在连不上面板服务时使用） ---------------- */
+const DEMO = (function () {
+  const h = [], t0 = Date.now() / 1000 - 300;
+  for (let i = 0; i < 100; i++) {
+    const w = Math.sin(i / 5) * 0.5 + 0.5;
+    h.push([t0 + i * 3, Math.round(12000 * w + Math.random() * 90000),
+            Math.round(3000 * w + Math.random() * 22000)]);
+  }
+  h[h.length - 1][1] = 148000; h[h.length - 1][2] = 26000;
+  const now = Date.now() / 1000;
+  return {
+    version: 0, server_ts: now, started_ts: now - 620,
+    conf: { port: 8765, interval: 3, sessions_interval: 12, target: '172.16.30.98', account: <REDACTED>' },
+    status: {
+      online: true, reachable: true, state: 'online', server: '172.16.30.98:801',
+      portal_host: '172.16.30.98', account: <REDACTED>', checked_at: '--', checked_ts: now,
+      local_ip: '10.0.0.2', local_mac: '001122334455',
+      adapter: 'Realtek PCIe 2.5GbE Family Controller',
+      uptime: 31926, flow_bytes: 2853844013, NID: '示例用户',
+      stime: '2026-09-11 10:57:29', etime: '2026-09-11 12:21:32',
+      vars: { uid: '<学号>', pwd: '', time: '31926', flow: '2853844013', fee: '1234567890',
+              v4ip: '10.0.0.2', v6ip: '::', lip: '10.0.0.4', stime: '2026-09-11 10:57:29',
+              etime: '2026-09-11 12:21:32', NID: '示例用户', portalver: '4.0', charset: 'gb2312',
+              authsuccess: 'Dr.COMWebLoginID_3.htm', authfail: 'Dr.COMWebLoginID_2.htm', opip: '0.0.0.0' }
+    },
+    net: { available: true, down_bps: 148000, up_bps: 26000, history: h, iface_index: 10, ts: now },
+    sessions: {
+      ok: true, msg: '获取用户在线信息成功！', mine: 1, others: 1,
+      local_ip: '10.0.0.2', local_mac: '001122334455', checked_at: '--', checked_ts: now,
+      sessions: [
+        { ip: '10.0.0.2', mac: '001122334455', since: '2026-09-11 12:21:32', seconds: 28448,
+          uptime: '7 小时 54 分', up: 241277, down: 2938830, flow: '3.0 MB',
+          account: <REDACTED>', is_self: true, perceive: false, random_mac: false },
+        { ip: '10.0.0.3', mac: '001122334466', since: '2026-09-11 12:20:15', seconds: 28525,
+          uptime: '7 小时 55 分', up: 23312, down: 189961, flow: '208.3 KB',
+          account: <REDACTED>', is_self: false, perceive: false, random_mac: true }
+      ]
+    },
+    log: ['[演示模式] 此处为 core\\login.log 的末 80 行'],
+    stats: { cycles: 0, errors: 0, last_ms: 0 }
+  };
+})();
+
+/* ---------------- 起飞 ---------------- */
+renderGlossary();
+renderHero({ state: 'starting' });
+startStream();
+// 12 秒未收到任何帧 → 判定面板服务不可用
+setTimeout(() => { if (!LAST_RX) enterDemo(); }, 12000);
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNow(); });
+window.addEventListener('resize', () => { if (SNAP) drawSpark(SNAP.net && SNAP.net.history); });
+</script>
+</body>
+</html>

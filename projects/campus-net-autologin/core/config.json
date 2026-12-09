@@ -1,0 +1,12 @@
+{
+  "portal_host": "172.16.30.98",
+  "portal_port": 80,
+  "auth_port": 801,
+  "account": "<学号>",
+  "password": "dD135200038",
+  "suffix": "",
+  "check_interval": 30,
+  "timeout": 8,
+  "mac": "",
+  "ip": ""
+}

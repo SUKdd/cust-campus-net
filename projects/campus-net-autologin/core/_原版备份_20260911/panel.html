@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园网状态面板</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --green: #10b981;
+    --red: #ef4444;
+    --blue: #2563eb;
+    --amber: #f59e0b;
+  }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    padding: 28px 20px 48px; min-height: 100vh;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 19px; font-weight: 600; letter-spacing: .2px; }
+  h1 small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 3px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 9px 18px; border-radius: 999px;
+    font-size: 14px; font-weight: 600;
+    background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    transition: all .25s;
+  }
+  .badge.off { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+  .badge.unk { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .badge:not(.off):not(.unk) .dot { animation: pulse 1.8s infinite; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(16,185,129,.55); }
+    50% { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+  }
+
+  .warnbar {
+    background: #fffbeb; border: 1px solid #fde68a; color: #92400e;
+    border-radius: 10px; padding: 13px 17px; margin-bottom: 14px;
+    font-size: 13px; line-height: 1.7; white-space: pre-wrap; display: none;
+  }
+  .warnbar b { color: #b45309; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 15px 17px; transition: box-shadow .2s, transform .2s;
+  }
+  .card:hover { box-shadow: 0 4px 14px rgba(15,23,42,.07); }
+  .k { font-size: 12px; color: var(--muted); margin-bottom: 7px; letter-spacing: .3px; }
+  .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .v.mono { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; }
+  .v small { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 4px; }
+
+  .hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .hero .block { flex: 1 1 150px; }
+  .hero .v { font-size: 24px; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); }
+
+  .actions { display: flex; gap: 10px; margin: 18px 0 22px; flex-wrap: wrap; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 500;
+    padding: 10px 20px; border-radius: 9px; border: 1px solid var(--line);
+    background: #fff; color: var(--text); cursor: pointer;
+    transition: all .15s;
+  }
+  button:hover:not(:disabled) { background: #f9fafb; border-color: #d1d5db; transform: translateY(-1px); }
+  button:active:not(:disabled) { transform: translateY(0); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; border-color: #1d4ed8; }
+  button.danger { color: var(--red); border-color: #fecaca; }
+  button.danger:hover:not(:disabled) { background: #fef2f2; }
+
+  .logbox {
+    background: #1e293b; border-radius: 12px; padding: 14px 16px;
+    max-height: 240px; overflow-y: auto;
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 12.5px; line-height: 1.75; color: #cbd5e1;
+  }
+  .logbox div { white-space: pre-wrap; word-break: break-all; }
+  .logbox .ok { color: #6ee7b7; }
+  .logbox .err { color: #fca5a5; }
+  .logtitle { font-size: 12px; color: var(--muted); margin: 0 0 8px 2px; letter-spacing: .3px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 20px);
+    background: #111827; color: #fff; padding: 11px 22px; border-radius: 10px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: all .28s;
+    box-shadow: 0 8px 24px rgba(0,0,0,.22); max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: #b91c1c; }
+  #toast.ok { background: #047857; }
+
+  .seclabel { display: flex; align-items: baseline; gap: 10px; margin: 24px 0 10px 2px; }
+  .seclabel .t { font-size: 14px; font-weight: 600; }
+  .seclabel .d { font-size: 12px; color: var(--muted); }
+  .seclabel button { padding: 5px 12px; font-size: 12px; margin-left: auto; }
+
+  .sess {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 16px; margin-bottom: 9px; display: flex;
+    align-items: center; gap: 14px; flex-wrap: wrap;
+  }
+  .sess.mine { border-color: #a7f3d0; background: #f0fdf9; }
+  .sess .main { flex: 1 1 300px; min-width: 0; }
+  .sess .row1 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+  .sess .ip { font-family: "Cascadia Mono", Consolas, monospace; font-size: 14px; font-weight: 600; }
+  .sess .meta { font-size: 12px; color: var(--muted); line-height: 1.75; }
+  .sess .meta code { font-family: "Cascadia Mono", Consolas, monospace; color: #475569; }
+  .tag { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .tag.self { background: #ecfdf5; color: #047857; }
+  .tag.other { background: #eff6ff; color: #1d4ed8; }
+  .tag.warn { background: #fffbeb; color: #b45309; }
+  .empty2 { color: var(--muted); font-size: 13px; padding: 16px; text-align: center;
+            background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .hintbar { font-size: 12px; color: var(--muted); line-height: 1.7;
+             margin-top: 9px; padding-left: 2px; }
+  .hintbar b { color: #b45309; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>校园网状态面板<small>Dr.COM EPortal · <span id="server">--</span></small></h1>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+      <a href="/debug" style="font-size:13px;color:var(--blue);text-decoration:none;
+         border:1px solid var(--line);padding:8px 14px;border-radius:9px;background:#fff">
+        接口调试台 →
+      </a>
+      <div class="badge unk" id="badge"><span class="dot"></span><span id="badgeText">检测中…</span></div>
+    </div>
+  </header>
+
+  <div class="warnbar" id="warn"></div>
+
+  <div class="grid">
+    <div class="card hero">
+      <div class="block">
+        <div class="k">当前账号</div>
+        <div class="v" id="account">--</div>
+      </div>
+      <div class="sep"></div>
+      <div class="block">
+        <div class="k">在线时长</div>
+        <div class="v" id="uptime">--</div>
+      </div>
+      <div class="sep"></div>
+      <div class="block">
+        <div class="k">本次已用流量</div>
+        <div class="v" id="flow">--</div>
+      </div>
+    </div>
+
+    <div class="card"><div class="k">本机 IP（出口）</div><div class="v mono" id="localIp">--</div></div>
+    <div class="card"><div class="k">本机 MAC</div><div class="v mono" id="localMac">--</div></div>
+    <div class="card"><div class="k">认证服务器 IP</div><div class="v mono" id="portalIp">--</div></div>
+    <div class="card"><div class="k">认证网卡（自动识别）</div><div class="v" style="font-size:14px" id="adapter">--</div></div>
+    <div class="card"><div class="k">接入节点</div><div class="v" id="node">--</div></div>
+    <div class="card"><div class="k">本次开始时间</div><div class="v" style="font-size:15px" id="stime">--</div></div>
+    <div class="card"><div class="k">上次结算时间</div><div class="v" style="font-size:15px" id="etime">--</div></div>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="btnLogin">立即登录</button>
+    <button class="danger" id="btnLogout">注销下线</button>
+    <button id="btnRefresh">刷新状态</button>
+    <span style="margin-left:auto;font-size:12px;color:var(--muted);align-self:center">
+      自动刷新 · <span id="tick">--</span>
+    </span>
+  </div>
+
+  <div class="seclabel">
+    <span class="t">在线会话</span>
+    <span class="d" id="sessInfo">该账号当前有几台设备在线</span>
+    <button id="btnSess">刷新会话</button>
+  </div>
+  <div id="sessions"><div class="empty2">查询中…</div></div>
+  <div class="hintbar">
+    如果点「踢下线」提示 <b>Portal协议注销失败</b>，说明本校 AC 不支持自助注销
+    （已实测 19 种参数组合都不行），不是脚本的问题。
+  </div>
+
+  <div class="logtitle" style="margin-top:24px">运行日志</div>
+  <div class="logbox" id="log"><div>加载中…</div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let busy = false;
+const esc = s => String(s == null ? '' : s)
+  .replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function fmtDur(s) {
+  if (!s) return '--';
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
+        m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const p = [];
+  if (d) p.push(d + ' 天');
+  if (h || d) p.push(h + ' 小时');
+  p.push(m + ' 分');
+  if (!d && !h) p.push(sec + ' 秒');
+  return p.join(' ');
+}
+function fmtBytes(b) {
+  if (!b) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i >= 3 ? 2 : 1) + ' ' + u[i];
+}
+function toast(msg, kind) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (kind || '');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.className = '', 3200);
+}
+
+async function refresh() {
+  try {
+    const r = await fetch('/api/status');
+    const d = await r.json();
+    $('server').textContent = d.server || '--';
+    $('account').textContent = d.account || '--';
+    $('adapter').textContent = d.adapter || '--';
+
+    const wb = $('warn');
+    if (d.adapter_warn) {
+      wb.style.display = 'block';
+      wb.innerHTML = '<b>⚠ 网络路径提醒</b>\n' + d.adapter_warn.replace(/[<>&]/g,
+        c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+    } else {
+      wb.style.display = 'none';
+    }
+    $('localIp').textContent = d.local_ip || '--';
+    $('localMac').textContent = d.local_mac || '--';
+    $('portalIp').textContent = d.server ? d.server.split(':')[0] : '--';
+    $('node').textContent = d.NID || '--';
+    $('stime').textContent = d.stime || '--';
+    $('etime').textContent = d.etime || '--';
+    $('uptime').textContent = d.online ? fmtDur(d.uptime) : '--';
+    $('flow').textContent = d.online ? fmtBytes(d.flow_bytes) : '--';
+    $('tick').textContent = d.checked_at || '--';
+
+    const b = $('badge');
+    if (d.error) {
+      b.className = 'badge unk';
+      $('badgeText').textContent = '无法连接认证服务器';
+    } else if (d.online) {
+      b.className = 'badge';
+      $('badgeText').textContent = '已在线';
+    } else {
+      b.className = 'badge off';
+      $('badgeText').textContent = '未登录 / 已掉线';
+    }
+  } catch (e) {
+    $('badge').className = 'badge unk';
+    $('badgeText').textContent = '面板服务异常';
+  }
+}
+
+async function loadLog() {
+  try {
+    const r = await fetch('/api/log');
+    const d = await r.json();
+    const box = $('log');
+    if (!d.lines || !d.lines.length) { box.innerHTML = '<div>暂无日志</div>'; return; }
+    box.innerHTML = d.lines.map(l => {
+      const cls = /失败|错误|异常/.test(l) ? 'err' : (/成功|已在线/.test(l) ? 'ok' : '');
+      return '<div class="' + cls + '">' + l.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])).trim() + '</div>';
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  } catch (e) {}
+}
+
+async function loadSessions() {
+  const box = $('sessions');
+  try {
+    const r = await fetch('/api/sessions');
+    const d = await r.json();
+    if (!d.ok) {
+      box.innerHTML = '<div class="empty2">' + esc(d.msg || '查询失败') + '</div>';
+      $('sessInfo').textContent = '查询失败';
+      return;
+    }
+    const list = d.sessions || [];
+    const mine = d.mine || 0, others = d.others || 0;
+
+    if (mine > 0) {
+      $('sessInfo').innerHTML = '<b style="color:#047857">本机已在线</b> · ' +
+        '本机 ' + mine + ' 个，其他设备 ' + others + ' 个';
+    } else if (list.length) {
+      $('sessInfo').innerHTML = '<b style="color:#b45309">本机不在线</b> · ' +
+        '账号被其他设备占着（' + others + ' 个）';
+    } else {
+      $('sessInfo').textContent = '该账号当前没有在线会话（本机也还没登上）';
+    }
+
+    if (!list.length) {
+      box.innerHTML = '<div class="empty2">没有在线会话</div>';
+      return;
+    }
+    box.innerHTML = list.map(s => `
+      <div class="sess${s.is_self ? ' mine' : ''}">
+        <div class="main">
+          <div class="row1">
+            <span class="ip">${esc(s.ip)}</span>
+            <span class="tag ${s.is_self ? 'self' : 'other'}">
+              ${s.is_self ? '就是本机' : '别的设备'}
+            </span>
+            ${s.perceive ? '<span class="tag warn">无感知</span>' : ''}
+          </div>
+          <div class="meta">
+            MAC <code>${esc(s.mac)}</code> ·
+            ${esc(s.since)} 上线 · 已在线 ${esc(s.uptime)} · 流量 ${esc(s.flow)}
+          </div>
+        </div>
+        <button class="${s.is_self ? '' : 'danger'}" data-kick="${esc(s.ip)}|${esc(s.mac)}"
+                ${s.is_self ? 'title="这是本机自己的会话，踢了会断网"' : ''}>踢下线</button>
+      </div>`).join('');
+    box.querySelectorAll('button[data-kick]').forEach(b => {
+      b.onclick = () => {
+        const [ip, mac] = b.dataset.kick.split('|');
+        if (!confirm('确定把 ' + ip + ' (' + mac + ') 这个会话踢下线吗？\n\n' +
+                     '注意：如果这台设备正承载你当前的上网流量，踢掉它你会立刻断网。')) return;
+        act('/api/kick', '踢下线', { ip, mac });
+      };
+    });
+  } catch (e) {
+    box.innerHTML = '<div class="empty2">查询失败：' + esc(String(e)) + '</div>';
+  }
+}
+
+async function act(url, label, body) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    const r = body
+      ? await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                           body: JSON.stringify(body) })
+      : await fetch(url);
+    const d = await r.json();
+    const msg = (label + '：' + (d.msg || '')).trim();
+    // 解释性长文本用弹窗，短消息用 toast
+    if (msg.length > 60) alert((d.ok ? '✅ ' : '⚠ ') + msg);
+    else toast(msg, d.ok ? 'ok' : 'err');
+  } catch (e) {
+    toast(label + '请求失败', 'err');
+  }
+  busy = false;
+  document.querySelectorAll('button').forEach(b => b.disabled = false);
+  await refresh(); await loadLog(); await loadSessions();
+}
+
+$('btnLogin').onclick = () => act('/api/login', '登录');
+$('btnLogout').onclick = () => {
+  if (confirm('确定要注销下线吗？注销后本机将断网，需要重新登录。')) act('/api/logout', '注销');
+};
+$('btnRefresh').onclick = () => { refresh(); loadLog(); loadSessions(); toast('已刷新', 'ok'); };
+$('btnSess').onclick = () => { loadSessions(); toast('已刷新会话', 'ok'); };
+
+refresh(); loadLog(); loadSessions();
+setInterval(refresh, 3000);
+setInterval(loadLog, 5000);
+setInterval(loadSessions, 15000);
+</script>
+</body>
+</html>
